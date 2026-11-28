@@ -3,11 +3,9 @@ import type { Finding, RunStats, Severity } from "../engine/types.ts";
 import type { VerifyStats } from "../engine/verify.ts";
 import { excerpt } from "./excerpt.ts";
 import { byElement } from "./group.ts";
+import { DEFAULT_PRICE } from "./price.ts";
 
 const COLORS = { error: "red", warn: "yellow", review: "cyan" } as const satisfies Record<Severity, string>;
-
-// Input tokens only; Jev does not charge for output. See https://docs.typesafe.ai/models
-const USD_PER_MILLION_TOKENS = 0.042;
 
 // A merged finding lists where it occurs. The JSON report has them all; a terminal needs only enough to start.
 const SHOWN_PLACES = 8;
@@ -19,7 +17,7 @@ function measurement(value: Finding["measurements"][string]): string {
 }
 
 /** One block per element: what it is, each finding about it, and the evidence behind each. */
-export function stylish(findings: Finding[], stats: RunStats, options: { evidence: boolean; verification?: VerifyStats }): string {
+export function stylish(findings: Finding[], stats: RunStats, options: { evidence: boolean; verification?: VerifyStats; usdPerMillionTokens?: number; provider?: string }): string {
   const lines: string[] = [];
   for (const [file, inFile] of Map.groupBy(findings, (f) => f.file)) {
     lines.push("", styleText("underline", file));
@@ -41,14 +39,14 @@ export function stylish(findings: Finding[], stats: RunStats, options: { evidenc
         const approved = (f.axe ?? []).filter((a) => a.checksSameThing && a.outcome === "passed");
         if (approved.length > 0) lines.push(`           ${styleText("magenta", "valid but false")}  axe passed ${approved.map((a) => a.rule).join(", ")} on this element`);
         if (!options.evidence) continue;
-        for (const [name, value] of Object.entries(f.measurements)) lines.push(dim(`           jev   ${name}: ${measurement(value)}`));
+        for (const [name, value] of Object.entries(f.measurements)) lines.push(dim(`           ${(options.provider ?? "jev").padEnd(5)} ${name}: ${measurement(value)}`));
         for (const [name, value] of Object.entries(f.facts)) if (value !== "") lines.push(dim(`           code  ${name}: ${value}`));
       }
     }
   }
 
   const count = (severity: Severity) => findings.filter((f) => f.severity === severity).length;
-  const cost = (stats.inputTokens / 1_000_000) * USD_PER_MILLION_TOKENS;
+  const cost = (stats.inputTokens / 1_000_000) * (options.usdPerMillionTokens ?? DEFAULT_PRICE);
   lines.push(
     "",
     `${count("error")} errors, ${count("warn")} warnings, ${count("review")} to review, on ${byElement(findings).length} elements`,

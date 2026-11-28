@@ -1591,6 +1591,37 @@ these corpora and the 85% is not from unseen data. It is also one run of each: t
 one run and 19 on the next. The wider list of §32 has not been tried through `--verify`. Verdicts are
 cached per finding and file source; a verdict that turned on another file does not see that file change.
 
+## 34. A second decision model
+
+The engine reaches a model through one function, so a second decision model is one adapter
+(`src/engine/provider.ts`). SubQ's Snap (`subq-snap-1.2`) is the first: its API takes the request Jev's
+does and answers in the same form, and `--provider snap` sends it the rules' questions unchanged. It
+reads the backticked field names in the instructions the way Jev does.
+
+Snap classified the third and fourth corpora (969 files, 22,758 questions, 5.9 million input tokens, about
+$0.24) at the thresholds that were set against Jev. The panel had labelled Jev's reports only, so one Opus
+and one Fable labeller labelled the 33 Snap reports it had not seen; they agreed on 31.
+
+| First stage | Second reader | Reports | Right by the panel | Of the 71 right findings, reported |
+| --- | --- | --- | --- | --- |
+| Jev | none | 180 | 59 of 163 labelled (36%) | 59 |
+| Snap | none | 94 | 46 of 94 (49%) | 46 |
+| Jev | Haiku | 65 | 53 of 64 labelled (83%) | 53 |
+| Jev | Sonnet | 57 | 46 of 54 labelled (85%) | 46 |
+| Snap | Haiku | 46 | 41 of 46 (89%) | 41 |
+
+The 71 are every finding either model reported that both labellers called right. At Jev's thresholds Snap
+reports about half as many findings as Jev, is right more often, and misses more: it reports 46 of the 71
+against Jev's 59. Twelve of Snap's right findings are ones Jev did not report. With Haiku as the second
+reader, Snap's list is the most precise measured here and the shortest.
+
+Three cautions. The thresholds are Jev's, and Snap's probabilities sit higher on some rules (on the demo
+project it scored three function-name findings at 0.91 to 0.97 where Jev scored 0.72 to 0.85), so a
+threshold set against Snap would move these numbers. The 33 new labels were not as blind as the panel's:
+every item in that batch was something Snap had reported, where a panel round mixes in unreported
+candidates. And each row is one run on corpora the second reader's instructions were fitted to (§33).
+Not tried: the two models' reports together, handed to one second reader.
+
 ## Open questions
 
 - `--verify` on a corpus fetched after it was written, and against human labels rather than the panel's.

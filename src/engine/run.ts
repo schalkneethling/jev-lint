@@ -26,6 +26,8 @@ import {
 export interface RunOptions {
   rules: AnyRule[];
   ask: Ask;
+  /** The model version `ask` reaches, which keys the cache. Jev's, unless another provider is asked (`provider.ts`). */
+  model?: string;
   isolation: Isolation;
   /** Upper bound on candidates sharing one state in `rule` and `file` isolation. */
   maxCandidates?: number;
@@ -169,7 +171,7 @@ function reconciled(classifications: Classification[], rules: AnyRule[]): Classi
 }
 
 export async function run(files: SourceFile[], options: RunOptions): Promise<RunResult> {
-  const { rules, ask, isolation, maxCandidates, stateShape, cache, cacheOnly = false, concurrency = 8, changed, conventions = [], baseline, root } = options;
+  const { rules, ask, model = MODEL, isolation, maxCandidates, stateShape, cache, cacheOnly = false, concurrency = 8, changed, conventions = [], baseline, root } = options;
   const stats: RunStats = { requests: 0, questions: 0, cacheHits: 0, inputTokens: 0, unanswered: 0, suppressed: 0, unchanged: 0, baselined: 0 };
 
   // Identical candidates (the same "Read more" link thirty times) produce identical requests.
@@ -177,7 +179,7 @@ export async function run(files: SourceFile[], options: RunOptions): Promise<Run
   const inflight = new Map<string, Promise<(ResultFor<Question> | undefined)[]>>();
 
   async function answersFor(batch: Batch, questions: Question[]): Promise<(ResultFor<Question> | undefined)[]> {
-    const keys = questions.map((question) => AnswerCache.key(MODEL, batch.state, question));
+    const keys = questions.map((question) => AnswerCache.key(model, batch.state, question));
     const answers = new Map<string, ResultFor<Question> | undefined>(keys.map((key) => [key, cache?.get(key)]));
     // The same question about the same words is asked once, however many elements share it.
     const missing = [...answers].flatMap(([key, answer]) => (answer === undefined ? [key] : []));

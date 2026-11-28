@@ -1,8 +1,8 @@
 import type { Finding, RunStats, Severity } from "../engine/types.ts";
 import { excerpt } from "./excerpt.ts";
 import { byElement } from "./group.ts";
+import { DEFAULT_PRICE } from "./price.ts";
 
-const USD_PER_MILLION_TOKENS = 0.042;
 const SEVERITIES: Severity[] = ["error", "warn", "review"];
 
 // Everything in a report can come from a linted page, so everything is escaped.
@@ -159,13 +159,15 @@ export interface HtmlOptions {
   withAxe: boolean;
   /** A complete document. When false, only the page content, for hosts that supply their own shell. */
   standalone?: boolean;
+  /** Price of a million input tokens, for the cost line. Jev's when not given. */
+  usdPerMillionTokens?: number;
 }
 
-export function html(findings: Finding[], stats: RunStats, { targets, classified, withAxe, standalone = true }: HtmlOptions): string {
+export function html(findings: Finding[], stats: RunStats, { targets, classified, withAxe, standalone = true, usdPerMillionTokens = DEFAULT_PRICE }: HtmlOptions): string {
   const elements = byElement(findings);
   const count = (severity: Severity) => findings.filter((f) => f.severity === severity).length;
   const vbf = findings.filter(isValidButFalse).length;
-  const cost = (stats.inputTokens / 1_000_000) * USD_PER_MILLION_TOKENS;
+  const cost = (stats.inputTokens / 1_000_000) * usdPerMillionTokens;
   const subject = targets.length === 1 ? targets[0]! : /^https?:/.test(targets[0] ?? "") ? new URL(targets[0]!).hostname : `${targets.length} targets`;
   const reported = Map.groupBy(findings, (f) => f.ruleId);
   const byRule = [...classified].map(([rule, total]) => [rule, reported.get(rule) ?? [], total] as const).sort((a, b) => b[1].length - a[1].length || b[2] - a[2]);

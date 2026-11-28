@@ -94,6 +94,7 @@ pnpm lint path/to/project --min-probability 0.3 # a longer list, for a second re
 pnpm lint path/to/project --verify             # keep only what a second reader (Sonnet) confirms after reading the file
 pnpm lint path/to/project --verify-model haiku # the same with Haiku as the reader, for about a twentieth of the cost
 pnpm lint path/to/project --baseline jev-lint-baseline.json   # only findings the baseline does not record
+pnpm lint path/to/project --provider snap                     # ask SubQ's Snap instead of Jev
 ```
 
 Exit code 1 when any finding is an error.
@@ -160,6 +161,33 @@ on two runs (82 and 86% right) at about a twentieth of the cost. One instruction
 run on the same corpora, so these are not numbers from unseen data.
 [docs/verify-findings.md](docs/verify-findings.md) has how it works, the cautions, and how to hand the
 findings to your own coding agent instead.
+
+### Another decision model
+
+`--provider` names the model that answers the rules' questions. The engine reaches a model through one
+function (`Ask` in `src/engine/client.ts`), and `src/engine/provider.ts` lists the models that have one:
+
+| Provider | Model | API key read from | Thresholds set against it |
+| --- | --- | --- | --- |
+| `jev` (default) | `jev-1.14.0` | `TYPESAFE_API_KEY` | yes |
+| `snap` | `subq-snap-1.2` | `SUBQ_API_KEY` | no |
+
+```sh
+pnpm lint path/to/project --provider snap
+```
+
+Both keys are declared in `.env.schema`, and the SubQ key is optional there, so a run on Jev needs only
+TypeSafe's.
+
+[SubQ's Decisions API](https://docs.subq.ai/endpoints/decisions-api/) takes the same request as Jev and
+answers in the same form, so the rules' questions are sent unchanged (`src/engine/subq.ts`). On the two
+labelled corpora, at Jev's thresholds, Snap reported 94 findings to Jev's 180 and a blind panel called 49%
+of them right against 36%, while Snap found 46 of the 71 right findings and Jev 59. With Haiku as the second
+reader Snap's list was 46 findings, 41 of them right ([findings §34](docs/findings.md)).
+Answers are cached per model, and every threshold and every measurement in this repository is Jev's:
+a run on another model says so, and its findings are unmeasured until a panel scores them.
+
+To add a model, write a function of type `Ask` and add an entry to `providers`.
 
 ### Changed lines only
 

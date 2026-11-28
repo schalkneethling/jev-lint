@@ -9,7 +9,8 @@ import { readBaseline, rootOf, writeBaseline } from "./engine/baseline.ts";
 import { AnswerCache, JsonStore } from "./engine/cache.ts";
 import { changedSince, type LineRanges } from "./engine/changed.ts";
 import { createClaudeReader } from "./engine/claude.ts";
-import { createAsk } from "./engine/client.ts";
+import type { Ask } from "./engine/client.ts";
+import { DEFAULT_PROVIDER, providers } from "./engine/provider.ts";
 import { run, type SourceFile } from "./engine/run.ts";
 import type { Isolation } from "./engine/types.ts";
 import { verify, type VerifyResult } from "./engine/verify.ts";
@@ -62,6 +63,7 @@ const { values, positionals } = parseArgs({
     "min-probability": { type: "string" },
     baseline: { type: "string" },
     "write-baseline": { type: "string" },
+    provider: { type: "string", default: DEFAULT_PROVIDER.id },
     verify: { type: "boolean", default: false },
     "verify-model": { type: "string" },
   },
@@ -86,6 +88,7 @@ if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.iso
       "  --min-probability <p>  also report, for review, everything at this probability or above: a longer list for a second reader to confirm",
       "  --verify             have a second reader open each reported file and keep only the findings it confirms; runs Claude Code (`claude`), which must be installed and signed in",
       "  --verify-model <name>  the same, with the reader you name: sonnet (what --verify uses) or haiku, which scored as well for far less",
+      "  --provider <name>    the decision model that answers the rules' questions: jev (default) or snap, SubQ's Snap",
       "  --config <file>      config file; by default jev-lint.config.ts (or .mts, .mjs, .js) in the first directory given",
       "  --no-cache           ask Jev again even for unchanged input",
       "  --cache-only         never call Jev; classify only what the cache can answer (needs no API key)",
@@ -106,6 +109,14 @@ if (values["no-cache"] && values["cache-only"]) {
   console.error("--no-cache never reads the cache and --cache-only reads nothing else, so together they classify almost nothing.");
   process.exit(2);
 }
+
+const provider = providers.find(({ id }) => id === values.provider);
+if (!provider) {
+  console.error(`Unknown provider "${values.provider}". Known providers: ${providers.map(({ id }) => id).join(", ")}`);
+  process.exit(2);
+}
+// Each threshold is a probability from Jev that a blind panel was scored against. Another model's 0.8 is not that.
+if (!provider.thresholdsTuned) console.error(`The rules' thresholds were set against Jev. No panel has scored ${provider.model}, so read its findings as unmeasured.`);
 
 const isUrl = (value: string) => /^https?:\/\//.test(value);
 const axeByUrl = values.axe ? readAxeReport(values.axe) : new Map<string, AxeResult[]>();
@@ -177,10 +188,21 @@ if (values.rule && rules.length !== values.rule.length) {
   console.error(`Unknown rule. Known rules: ${nameable.map((rule) => rule.id).join(", ")}`);
   process.exit(2);
 }
+// Built before the run so that a missing API key is one plain line, not a stack trace from inside it.
+// Without credentials the client cannot even be built, and cache-only mode never uses it.
+let ask: Ask = async () => Promise.reject(new Error("cache-only"));
+if (!values["cache-only"]) {
+  try {
+    ask = provider.createAsk();
+  } catch (error) {
+    console.error(`Cannot reach ${provider.model}: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(2);
+  }
+}
 const { findings, classifications, reported, stats } = await run(files, {
   rules,
-  // Without credentials the client cannot even be built, and cache-only mode never uses it.
-  ask: values["cache-only"] ? async () => Promise.reject(new Error("cache-only")) : createAsk(),
+  ask,
+  model: provider.model,
   cacheOnly: values["cache-only"],
   isolation: values.isolation as Isolation,
   cache: values["no-cache"] ? undefined : new AnswerCache(".jev-lint-cache"),
@@ -223,8 +245,8 @@ const report =
     : values.format === "github"
       ? github(shown)
     : values.format === "html" || values.format === "html-fragment"
-      ? html(shown, stats, { targets, classified, withAxe: values.axe !== undefined, standalone: values.format === "html" })
-      : stylish(shown, stats, { evidence: values.evidence, ...(verification && { verification: verification.stats }) });
+      ? html(shown, stats, { targets, classified, withAxe: values.axe !== undefined, standalone: values.format === "html", usdPerMillionTokens: provider.usdPerMillionInputTokens })
+      : stylish(shown, stats, { evidence: values.evidence, usdPerMillionTokens: provider.usdPerMillionInputTokens, provider: provider.id, ...(verification && { verification: verification.stats }) });
 
 if (values.output) {
   writeFileSync(values.output, report);
