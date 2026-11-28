@@ -1,4 +1,4 @@
-// Draws a blind sample for a panel of model labellers (Opus and Fable agents), one round at a time.
+// Draws a sample, without the linter's results, for a panel of model labellers (Opus and Fable agents), one round at a time.
 // The panel is a faster, cheaper stand-in for the human label bench: it lets a fix be scored on items it
 // has not seen within minutes. It does not replace the human labels; `score.ts --human` reports how
 // often the panel agrees with them.
@@ -7,7 +7,7 @@
 //                              [--rule <id>]... [--include-human] [--from classifications.json]
 //
 // Writes <corpus>/rounds/panel-<round>/sample.json (hidden: probabilities and severities) and
-// items-<n>.json (blind: what each labeller reads). Words drawn in an earlier round are never drawn
+// items-<n>.json (what each labeller reads, with no linter result). Words drawn in an earlier round are never drawn
 // again (<corpus>/rounds/panel-seen.json), so every round is unseen by the fixes before it.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";

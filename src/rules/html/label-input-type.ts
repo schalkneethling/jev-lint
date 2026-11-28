@@ -34,7 +34,7 @@ const OPTION_TO_TYPE = Object.fromEntries(Object.entries(TYPE_TO_OPTION).map(([t
 
 // A field typed search may ask for free text: the two accept the same values. The other direction was
 // argued both ways. On the corpus 109 "errors" were search boxes typed as text, which was noise at that
-// severity, so the rule stopped reporting them; then blind labelling found type="search" to be the right
+// severity, so the rule stopped reporting them; then independent labelling found type="search" to be the right
 // type for a search box. So it is reported again, held at review by SEARCH_BOX_TYPED_AS_TEXT below.
 const matching = (type: string): Option[] => (type === "search" ? ["free_text", "search"] : [TYPE_TO_OPTION[type]!]);
 
@@ -43,7 +43,7 @@ const matching = (type: string): Option[] => (type === "search" ? ["free_text", 
 const SEARCH_BOX_TYPED_AS_TEXT = 0.5;
 
 // A date field typed as text is very often a script-driven date picker, which the markup does not show:
-// in the third blind round two of three false reports were exactly that. Worth a look, never an error.
+// in the third independent round two of three false reports were exactly that. Worth a look, never an error.
 const DATE_TYPED_AS_TEXT = 0.5;
 
 export default defineRule({

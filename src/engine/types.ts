@@ -73,7 +73,7 @@ export interface Rule<Q extends RuleQuestions = RuleQuestions, D = HtmlDoc> {
   thresholds?: Partial<Thresholds>;
   /**
    * Set on a rule that does not run unless asked for: by `--experimental`, by `--rule`, or by a config file.
-   * A rule is opt-in until a blind panel, on code it was not tuned against, calls at least half of its errors
+   * A rule is opt-in until an independent panel, on code it was not tuned against, calls at least half of its errors
    * and warnings right.
    */
   optIn?: boolean;

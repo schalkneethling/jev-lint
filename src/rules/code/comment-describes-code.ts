@@ -7,7 +7,7 @@ export default defineCodeRule({
   id: "comment-describes-code",
   compares: [{ field: "code", label: "The code below it" }],
   description: "A comment should be true of the code it heads.",
-  // Experimental. Two blind panels called 2 of 26 of the earlier version's reports right, and its
+  // Experimental. Two independent panels called 2 of 26 of the earlier version's reports right, and its
   // probabilities did not rank them. This version changes what is sent (the section the comment heads, not
   // its first paragraph), what is asked (a contradiction, not accuracy), and what is selected. A panel on
   // unseen code called 2 of its 6 errors and warnings right (findings §31), so it does not run unless asked for.

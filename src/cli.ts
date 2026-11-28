@@ -23,7 +23,7 @@ import { allRules } from "./rules/index.ts";
 const ISOLATIONS: Isolation[] = ["candidate", "rule", "file"];
 const SOURCE_FILES = "**/*.{html,js,mjs,cjs,jsx,ts,mts,cts,tsx}";
 // Directories whose contents nobody in the project wrote by hand, and jev-lint's own cache.
-// Copies of other people's libraries are here too: three blind panels called every report on vendored code
+// Copies of other people's libraries are here too: three independent panels called every report on vendored code
 // true and not worth raising, because nobody in the project will edit it (findings §32).
 const NOT_SOURCE = new Set([
   "node_modules",
@@ -84,7 +84,7 @@ if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.iso
       "  --since <ref>        classify only what changed since the branch left <ref>, as a pull request shows it",
       "  --baseline <file>    leave out findings this baseline file already records",
       "  --write-baseline <file>  record every current finding as the baseline, then exit 0",
-      "  --experimental       also run the opt-in rules: those a blind panel called right less than half the time",
+      "  --experimental       also run the opt-in rules: those an independent panel called right less than half the time",
       "  --min-probability <p>  also report, for review, everything at this probability or above: a longer list for a second reader to confirm",
       "  --verify             have a second reader open each reported file and keep only the findings it confirms; runs Claude Code (`claude`), which must be installed and signed in",
       "  --verify-model <name>  the same, with the reader you name: sonnet (what --verify uses) or haiku, which scored as well for far less",
@@ -115,7 +115,7 @@ if (!provider) {
   console.error(`Unknown provider "${values.provider}". Known providers: ${providers.map(({ id }) => id).join(", ")}`);
   process.exit(2);
 }
-// Each threshold is a probability from Jev that a blind panel was scored against. Another model's 0.8 is not that.
+// Each threshold is a probability from Jev that an independent panel was scored against. Another model's 0.8 is not that.
 if (!provider.thresholdsTuned) console.error(`The rules' thresholds were set against Jev. No panel has scored ${provider.model}, so read its findings as unmeasured.`);
 
 const isUrl = (value: string) => /^https?:\/\//.test(value);

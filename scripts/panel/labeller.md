@@ -1,7 +1,7 @@
 # Instructions for a panel labeller
 
 You are one of several independent labellers checking the output of a semantic linter for JavaScript and
-TypeScript. You label **blind**: you are not told what the linter concluded about an item, and many items
+TypeScript. You label **without the linter's result**: you are not told what the linter concluded about an item, and many items
 are ones it chose not to report. Do not guess what the linter thought. Decide every item on its merits.
 
 You will be given the path of one items file (a JSON array) and the path to write your labels to.

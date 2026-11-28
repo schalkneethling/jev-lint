@@ -13,8 +13,8 @@ export default defineCodeRule({
   // right (findings §31), against 1 of 6 for the rule it rewrites. Since that panel it asks the second
   // question twice, in two wordings, and reports where both agree.
   optIn: true,
-  // `assess` takes a geometric mean, which stays on the scale of one answer. On unseen code (findings §32) a
-  // blind panel called 10 of 12 reports at 0.8 and above right and 1 of 7 between 0.6 and 0.8, so the lower
+  // `assess` takes a geometric mean, which stays on the scale of one answer. On unseen code (findings §32) an
+  // independent panel called 10 of 12 reports at 0.8 and above right and 1 of 7 between 0.6 and 0.8, so the lower
   // band is review.
   thresholds: { error: 0.9, warn: 0.8, review: 0.6 },
 

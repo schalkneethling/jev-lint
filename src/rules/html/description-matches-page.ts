@@ -25,7 +25,7 @@ export default defineRule({
     // An empty or missing description is a deterministic check. Without content there is nothing to compare with.
     if (!meta || !description || content.split(" ").length < 15) return [];
     // On a home page the description is a statement about the brand and the content is whatever comes
-    // first, and blind labels showed no separation between good and bad there (0.29 to 0.79, interleaved).
+    // first, and independent labels showed no separation between good and bad there (0.29 to 0.79, interleaved).
     // The defect this rule was written for, a description copied from another article, lives on article pages.
     const ogType = doc.elements.find((el) => el.tagName === "meta" && attr(el, "property") === "og:type");
     // Home pages are full of <article> teaser cards, so an <article> alone proves nothing: the page is an

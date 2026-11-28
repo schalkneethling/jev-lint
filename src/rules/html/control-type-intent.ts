@@ -38,7 +38,7 @@ export default defineRule({
     ),
   }),
 
-  // A link that goes nowhere is already wrong, and code knows it. In blind labelling all 13 sampled
+  // A link that goes nowhere is already wrong, and code knows it. In independent labelling all 13 sampled
   // candidates were defects, including five the rule had let pass because their label ("Legend",
   // "Weight Bars") did not sound like an action. So the answer can only excuse a link, never be needed
   // to condemn it: what is left is the chance that it navigates, such as "Back to top" on href="#".

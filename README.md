@@ -13,7 +13,7 @@ fixtures/html/link-text-purpose/bad/generic.html
 
 HTML (nine rules) and JavaScript/TypeScript (ten rules) are implemented. CSS is probed and catalogued.
 
-Three of the JS/TS rules run by default. The other seven are opt-in: a blind panel of labellers called
+Three of the JS/TS rules run by default. The other seven are opt-in: an independent panel of labellers called
 fewer than half of their errors and warnings right on code they were not tuned against. See
 [Which rules run](#which-rules-run).
 
@@ -128,11 +128,11 @@ directory given; changed lines are read from each directory given.
 | `test-title-matches-body-next` | opt-in, experimental | A rewrite of the test rule that reads the enclosing `describe` titles. |
 | `doc-matches-function-next` | opt-in, experimental | A rewrite of the doc rule that sends the whole doc comment, its `@param` and `@returns` text included. |
 
-A rule is in the default set when a blind panel of labellers has called its errors and warnings right at
+A rule is in the default set when an independent panel of labellers has called its errors and warnings right at
 the thresholds it ships with, or when it reports only what the parser decides for certain
 ([findings §25 and §28](docs/findings.md)).
 An opt-in rule joins it the same way.
-Three blind rounds on code that no rule was tuned against have not put any rule there
+Three independent rounds on code that no rule was tuned against have not put any rule there
 ([findings §31 and §32](docs/findings.md)). Pooled over those rounds, the best three rules
 (`test-title-matches-body`, its rewrite, and `doc-matches-function-next`) were right on 47 to 48% of their
 errors and warnings, and one rule's score swung from 17% to 75% between corpora, so no single round decides
@@ -155,7 +155,7 @@ pnpm lint path/to/project --experimental --verify
 findings that reader calls true and worth raising, each with its reason. Claude Code must be installed and
 signed in. A finding the reader could not answer is still reported, and counted as not verified.
 
-On two corpora with blind panel labels, Jev alone was right on 56 of 159 findings (35%); `--verify` kept 53,
+On two corpora with independent panel labels, Jev alone was right on 56 of 159 findings (35%); `--verify` kept 53,
 of which 45 were right (85%), and kept 45 of the 56 right ones. `--verify-model haiku` scored the same
 on two runs (82 and 86% right) at about a twentieth of the cost. One instruction was added after a first
 run on the same corpora, so these are not numbers from unseen data.
@@ -181,7 +181,7 @@ TypeSafe's.
 
 [SubQ's Decisions API](https://docs.subq.ai/endpoints/decisions-api/) takes the same request as Jev and
 answers in the same form, so the rules' questions are sent unchanged (`src/engine/subq.ts`). On the two
-labelled corpora, at Jev's thresholds, Snap reported 94 findings to Jev's 180 and a blind panel called 49%
+labelled corpora, at Jev's thresholds, Snap reported 94 findings to Jev's 180 and an independent panel called 49%
 of them right against 36%, while Snap found 46 of the 71 right findings and Jev 59. With Haiku as the second
 reader Snap's list was 46 findings, 41 of them right ([findings §34](docs/findings.md)).
 Answers are cached per model, and every threshold and every measurement in this repository is Jev's:
@@ -295,7 +295,7 @@ code nobody here wrote, by labellers who do not know what the tool concluded:
 
 ```sh
 pnpm corpus:classify --corpus corpus-code              # live: every rule over the corpus, every classification kept
-pnpm panel:draw --round 4 --corpus corpus-code         # a blind sample, never repeating words an earlier round drew
+pnpm panel:draw --round 4 --corpus corpus-code         # a sample without the linter's results, never repeating words an earlier round drew
 # hand each items-<n>.json to model labellers with scripts/panel/labeller.md (one Opus, one Fable per chunk)
 pnpm panel:score --round 4 --corpus corpus-code        # precision per rule, per labeller and by consensus
 pnpm panel:recall --corpus corpus-code                 # how many independently found defects were reported
@@ -311,7 +311,7 @@ positives and
 everything else they read as negatives, so it can be rerun
 after every change to a question.
 
-Where things stand: over three corpora that nothing was tuned against, a blind panel called 56 of 161
+Where things stand: over three corpora that nothing was tuned against, an independent panel called 56 of 161
 errors and warnings right (35%), and no rule that asks Jev reached half. What Jev does reliably is narrow:
 15,560 candidates in 1,527 files became 532 reports for about $0.55, and a reader who opens the file settles
 those. [Findings §31 and §32](docs/findings.md).

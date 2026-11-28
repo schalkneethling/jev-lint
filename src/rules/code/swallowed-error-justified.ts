@@ -51,7 +51,7 @@ export default defineCodeRule({
   id: "swallowed-error-justified",
   description: "Code that ignores an error should show why ignoring it is safe.",
   // Experimental. The earlier version, which looked only inside the catch block, had 2 of 12 reports called
-  // right by a blind panel. The next sent the lines around the handler, and a panel on unseen code called 6 of
+  // right by an independent panel. The next sent the lines around the handler, and a panel on unseen code called 6 of
   // its 13 errors and warnings right (findings §31), so it does not run unless asked for. This version adds the
   // enclosing function or test and a "costs nothing" answer, and two panels on unseen code called 2 of 9 and
   // 0 of 4 right (findings §32).
@@ -68,7 +68,7 @@ export default defineCodeRule({
   select: (doc) =>
     doc.emptyCatches
       .filter((handler) => handler.keeps.length === 0)
-      // In a test, a fixture or a file of type tests, an ignored error is part of the setup: a blind panel
+      // In a test, a fixture or a file of type tests, an ignored error is part of the setup: an independent panel
       // called every such report true and not worth raising (findings §32).
       .filter(() => !isTestFile(doc.file))
       // `try { module.exports = Player } catch {}` is how a script that also loads in a browser exports itself:

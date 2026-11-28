@@ -8,7 +8,7 @@ corpus*/classifications*.json
 corpus*/dev-*.json
 corpus*/axe-report.json
 corpus*/label-sample.json
-corpus*/label-sample-blind.json
+corpus*/label-sample-items.json
 corpus*/label-items/
 corpus*/labels/
 corpus*/rounds/

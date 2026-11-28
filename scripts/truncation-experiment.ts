@@ -17,7 +17,7 @@
 //       Real input: how many candidates exceed each value, and how many change reported status.
 //
 //   varlock run -- node scripts/truncation-experiment.ts --limit pageContentWords --labels
-//       The blind-labelled corpus classifications for the rule, re-classified at each value.
+//       The independently labelled corpus classifications for the rule, re-classified at each value.
 import { existsSync, globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { parseCode } from "../src/code/parse.ts";
@@ -239,7 +239,7 @@ async function onRealInput(limit: LimitName, rule: AnyRule): Promise<void> {
   console.table(rows);
 }
 
-// ---------------------------------------------------------------- the blind-labelled corpus items
+// ---------------------------------------------------------------- the independently labelled corpus items
 
 interface Drawn {
   id: number;
@@ -302,7 +302,7 @@ async function onLabels(limit: LimitName, rule: AnyRule): Promise<void> {
       gap: (Math.min(...trueOnes.map((entry) => entry.j?.p ?? 0)) - Math.max(...falseOnes.map((entry) => entry.j?.p ?? 0))).toFixed(2),
     });
   }
-  console.log(`${rule.id}, ${limit}, on ${drawn.length} blind-labelled items from ${values.corpus}:`);
+  console.log(`${rule.id}, ${limit}, on ${drawn.length} independently labelled items from ${values.corpus}:`);
   console.table(rows);
   console.table(
     drawn.map((item) => ({

@@ -45,7 +45,7 @@ export default defineCodeRule({
   description: "A function's documentation comment should be true of the function.",
   // A product of two answers about real functions, which often do a little more than their summary says.
   // Few candidates and few reports, so this is the least measured default rule. Of 410 functions with a
-  // JSDoc block in the code corpus, 2 scored above 0.5: a blind panel called 1 right and 1 wrong (at 0.70),
+  // JSDoc block in the code corpus, 2 scored above 0.5: an independent panel called 1 right and 1 wrong (at 0.70),
   // and called real 2 that scored 0.47 and 0.38. Hence a wide review band, which reports 7 of the 410.
   // Plain block comments and runs of line comments above a function count as documentation since then;
   // those candidates have not been classified yet.

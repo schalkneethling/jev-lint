@@ -8,7 +8,7 @@ const ANNOUNCES_MEDIUM = /^(an? )?(image|picture|photo|photograph|graphic|screen
 export default defineRule({
   id: "alt-text-quality",
   description: "Alt text should describe the image, not name the file, announce itself, or repeat the caption.",
-  // In blind labelling every sampled alt text scoring 0.33 to 0.39 was a real placeholder ("Map",
+  // In independent labelling every sampled alt text scoring 0.33 to 0.39 was a real placeholder ("Map",
   // "instagram icon", "Mobile 2 - Dark"). This Noul is cautious, so review starts lower than elsewhere.
   thresholds: { review: 0.3 },
 

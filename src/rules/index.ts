@@ -47,7 +47,7 @@ export const codeRules: AnyRule[] = [
 export const allRules: AnyRule[] = [...htmlRules, ...codeRules];
 
 /**
- * What runs when nothing asks for more: every rule that is not opt-in. A rule is opt-in when a blind
+ * What runs when nothing asks for more: every rule that is not opt-in. A rule is opt-in when an independent
  * panel, on code the rule was not tuned against, called fewer than half of its errors and warnings right.
  * `--experimental` runs them all.
  */

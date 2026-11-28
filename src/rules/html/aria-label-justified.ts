@@ -36,7 +36,7 @@ export default defineRule({
     return controls
       // "×", "→" or "☰" is an icon made of text. A label that replaces it is the right thing to do, and
       // WCAG 2.5.3 is about text a person could say aloud, so only visible text with a letter or digit counts.
-      // An image's alt is not text anyone sees. Blind labels: a card that is one linked image, labelled
+      // An image's alt is not text anyone sees. Independent labels: a card that is one linked image, labelled
       // with the article's title on purpose, was reported as "says something else" than its alt.
       .filter(({ el }) => /[\p{L}\p{N}]/u.test(writtenText(el)) && (attr(el, "aria-label") ?? "").trim() !== "")
       .map(({ el, visible }) => ({ el, visible, label: attr(el, "aria-label")!.trim() }))
@@ -73,7 +73,7 @@ export default defineRule({
     ...(candidate.meta!.relation === "label_extends_text" && {
       // Asks for the defect. The first version asked whether the label "adds the specific subject" and
       // listed items, articles, records, and sections; read literally, "7" labelled "7 Comments" and "No"
-      // labelled "No, give us constructive feedback" added none of those, and blind labels put this
+      // labelled "No, give us constructive feedback" added none of those, and independent labels put this
       // rule's precision at 38%.
       adds_only_filler: noul(
         `${ref("visible_text")} is what sighted users read on a control and ${ref("aria_label")} replaces it for screen reader users. The label contains the visible text plus some extra words. Are the extra words only filler that tells the user nothing new?`,

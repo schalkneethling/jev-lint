@@ -15,7 +15,7 @@ probe in `scripts/probe-css-js.ts` or `scripts/probe-aria.ts`) · **idea** (unte
 
 Risk refers to [Jev's documented jaggedness](https://docs.typesafe.ai/model-jaggedness). Rules are tuned against `jev-1.14.0`.
 
-A built JS/TS rule is **default** when a blind panel has called its errors and warnings right at its shipped
+A built JS/TS rule is **default** when an independent panel has called its errors and warnings right at its shipped
 thresholds on code it was not tuned against, or it reports only what the parser decides. Every other built
 rule is **opt-in**: the panel called fewer than half of its errors and warnings right (findings §31).
 "Experimental" marks an opt-in rule that is a rewrite still being worked on.
@@ -37,7 +37,7 @@ rule is **opt-in**: the panel called fewer than half of its errors and warnings 
 | `lang-mismatch` | `lang="en"` on German content | text sample; `lang` withheld | Choice over a closed language list | compare with `lang` | idea; risk: English is the primary training language |
 | `error-text-actionable` | inline validation text that blames or says nothing | text of `[role=alert]`, `.error`, `aria-describedby` targets | Noul | low p reports | idea; same classification was probed for JS strings |
 
-### Removed after two rounds of blind labels
+### Removed after two rounds of independent labels
 
 `heading-describes-section` was right on 5 of 14 labelled reports and its probability did not separate
 right from wrong: false at 0.91 and 0.85, true at 0.72, real defects unreported at 0.70. Whether "Raise

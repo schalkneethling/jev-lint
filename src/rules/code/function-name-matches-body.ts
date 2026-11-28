@@ -46,7 +46,7 @@ export default defineCodeRule({
   id: "function-name-matches-body",
   compares: [{ field: "body", label: "The function" }],
   description: "A function whose name promises only an answer should not have side effects.",
-  // Calibrated on three blind panels. In the first two, every report called right sat at 0.78 or above, and
+  // Calibrated on three independent panels. In the first two, every report called right sat at 0.78 or above, and
   // in the second the mean was 0.85 for right reports and 0.62 for wrong ones: a cursor's `read…` advancing
   // its offset, a `parse…` filling the block it was handed, a cache `get` that records recency. All are side
   // effects, and all are what a caller of that name expects. The third panel looked only below 0.78 and
@@ -79,7 +79,7 @@ export default defineCodeRule({
           .filter((fn) => fn.accessor !== "set")
           // A `calc…`, `check…` or `validate…` that returns nothing exists for its effect: a chart's `calcPositions`
           // stores positions on `this` because it has no other way to hand them over. Only a name that promises
-          // a value (`get…`, `is…`) breaks its promise by returning none. On unseen code a blind panel rejected
+          // a value (`get…`, `is…`) breaks its promise by returning none. On unseen code an independent panel rejected
           // all five reports on void `calc…` methods (findings §32).
           .filter((fn) => fn.returnsValue || fn.stub || PROMISES_A_VALUE.test(fn.name))
           .map((fn): Candidate => {

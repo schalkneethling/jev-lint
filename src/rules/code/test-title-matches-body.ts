@@ -8,7 +8,7 @@ export default defineCodeRule({
   compares: [{ field: "assertions", label: "It asserts" }, { field: "body", label: "The test" }],
   description: "A test should check what its title claims.",
   // Real tests often assert through helpers and mapped values, which takes reasoning to connect to the
-  // title. Below 0.88 two blind panels called most reports wrong (smoke tests, thin assertions that still
+  // title. Below 0.88 two independent panels called most reports wrong (smoke tests, thin assertions that still
   // touch the named behaviour). Of the ten reports the rule still makes at 0.88 and above, they called six
   // right, three contested and one wrong (one test was labelled twice, once agreed and once split; it counts as split). So there is no review band.
   //

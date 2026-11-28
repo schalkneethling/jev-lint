@@ -167,5 +167,5 @@ functions are reported into one house-style finding). And a parser fact can set 
 evidence the candidate does not hold, decided in code, recorded on the finding.
 
 **Measured effect of the router**: reports of `comment-describes-code` on the code corpus fell from 276 to
-176. A blind panel still called 1 of 13 right, because the fault was in what the comment was paired with.
+176. An independent panel still called 1 of 13 right, because the fault was in what the comment was paired with.
 A router narrows what is asked; it does not repair the candidate.

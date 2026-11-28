@@ -1,4 +1,4 @@
-// Turns blind labels into precision and recall per rule. Export the labels from the label bench
+// Turns independent labels into precision and recall per rule. Export the labels from the label bench
 // into <corpus>/labels/labels/<id>.json first (the ArtifactData tool's `out_dir` does this), then:
 //
 //   node scripts/corpus/score.ts [--corpus corpus] [--against classifications.json]

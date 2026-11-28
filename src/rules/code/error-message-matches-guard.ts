@@ -8,13 +8,13 @@ const SAYS_SOMETHING = /\w+\s+\w+\s+\w+/;
 export default defineCodeRule({
   id: "error-message-matches-guard",
   description: "An error message should describe the condition that throws it.",
-  // Experimental. A blind panel called 0 of 5 of the first version's errors and warnings right. The causes
+  // Experimental. An independent panel called 0 of 5 of the first version's errors and warnings right. The causes
   // were what the condition alone cannot show (an early return above the guard, a helper's meaning), a
   // question that condemned a message for saying more than its one condition tests, and boundaries Jev does
   // not weigh (`<` against "not greater than"). All three are addressed below.
   optIn: true,
   // A product of two answers, so it runs lower than a single answer would.
-  // Two blind panels on unseen code called 0 of 17 reports below 0.8 right (findings §31 and §32): the message
+  // Two independent panels on unseen code called 0 of 17 reports below 0.8 right (findings §31 and §32): the message
   // matched the condition once the lines above the guard were read. Below 0.7 nothing is reported.
   thresholds: { error: 0.9, warn: 0.8, review: 0.7 },
 

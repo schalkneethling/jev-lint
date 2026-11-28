@@ -40,7 +40,7 @@ export default defineRule({
       .filter((el) => el.tagName === "input" && TEXT_TYPES.includes(attr(el, "type") ?? "text"))
       // A field nobody can type into is filled by the page, not by the user or the browser.
       .filter((el) => attr(el, "disabled") === undefined && attr(el, "readonly") === undefined)
-      // A search box never asks for the user's own data. Blind labels: two were reported as missing a token.
+      // A search box never asks for the user's own data. Independent labels: two were reported as missing a token.
       .filter((el) => !SEARCH.test(`${attr(el, "id") ?? ""} ${attr(el, "name") ?? ""} ${attr(el, "placeholder") ?? ""} ${attr(el, "role") ?? ""}`))
       .map((el) => ({ el, label: fieldLabel(doc, el) }))
       .filter(({ label }) => label !== undefined)

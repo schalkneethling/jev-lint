@@ -43,7 +43,7 @@ export default defineRule({
         data: { field_label: label!, description_announced_after_label: truncateWords(description, limits.fieldDescriptionWords) },
         meta: { describedby: attr(el, "aria-describedby")! },
         // Both are announced, one after the other. Whether one repeats the other is a string comparison.
-        // Blind labels: all three defects the rule missed were this, and none was "about another field".
+        // Independent labels: all three defects the rule missed were this, and none was "about another field".
         ...(repeats(label!, description) && {
           decided: {
             p: 0.7,

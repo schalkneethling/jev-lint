@@ -610,7 +610,7 @@ rule. `aria-hidden-hides-content` is left out of this round until the corpus is 
 
 **No accuracy figure exists yet.** That is what the labels are for.
 
-## 17. The first blind labels
+## 17. The first independent labels
 
 126 classifications from the corpus, labelled by someone who is not the prompt author, without seeing the
 probability or whether the tool reported them. Up to 8 reports and 5 non-reports per rule, so every figure
@@ -783,13 +783,13 @@ deadline.
 8. A domain list is not a site list: one company appeared under three sampled domains with near-identical
    forms, and three domains carried spun variants of one article.
 
-The blind sample is 145 items (8 reported and 5 unreported per rule where they exist), drawn round-robin
+The sample the labellers see is 145 items (8 reported and 5 unreported per rule where they exist), drawn round-robin
 across page kinds as well as severities so that every rule is seen on home, form, and article pages.
 `aria-hidden-hides-content` is included for the first time.
 
-## 20. The second blind labels
+## 20. The second independent labels
 
-145 items from the second corpus, labelled blind by the same person, with no rule changed between the
+145 items from the second corpus, labelled independently by the same person, with no rule changed between the
 first labels' fixes and this sample. This is the honest figure the first round could not give.
 
 | Rule | Precision | Precision (error + warn) | Recall (lower bound) | First round |
@@ -866,7 +866,7 @@ rule asks about names when the answer lies in contents. A rule that cannot be ma
 noise costs the trust the other rules earn, so both are gone: ten HTML rules remain. The rule catalog
 records what a successor to the class rule would need.
 
-## 21. The third blind labels, and what HTML can and cannot support
+## 21. The third independent labels, and what HTML can and cannot support
 
 47 unseen items from the second corpus, for the rules changed in §20. 20 of 29 reports were right (69%).
 
@@ -903,7 +903,7 @@ Decisions:
 - The effort moves to source code, where the candidate is self-contained by construction: a comment and
   the code under it, a name and a body, a test title and its assertions. The code rules have so far met
   only fixtures written by their author and two real files, which is exactly where the HTML rules stood
-  before the first corpus. They get the same test next: a sample of open-source repositories and blind
+  before the first corpus. They get the same test next: a sample of open-source repositories and independent
   labels.
 
 **Classification, not judgement.** Jev is used here as a classification engine whose return type is a
@@ -963,7 +963,7 @@ comment. Reports fell from 17% to 10% of candidates.
   string but `src` is an import, so the candidate is dropped). More JSX would not change this. In real
   component code the words these rules classify live in props and data, not in markup.
 
-The blind sample is 72 items, drawn across repositories as well as kinds so that no house style can
+The sample the labellers see is 72 items, drawn across repositories as well as kinds so that no house style can
 dominate a rule.
 
 ## 24. Jev 1.14, and a panel of model labellers
@@ -978,7 +978,7 @@ months. To score a change within minutes, `scripts/panel/` adds a **panel of mod
 like the bench:
 
 ```
-classifications.json ──draw.ts──▶ items-<n>.json   blind: the claim, the words, the file and line; no probability, no severity
+classifications.json ──draw.ts──▶ items-<n>.json   no linter result: the claim, the words, the file and line; no probability, no severity
                                   sample.json      hidden: what the tool concluded
 items-<n>.json ──one Opus and one Fable agent per chunk, each following labeller.md──▶ labels-<labeller>-<n>.json
 labels + sample ──score.ts──▶ precision per rule, per labeller and by consensus; the disagreements with each labeller's reason
@@ -1184,7 +1184,7 @@ from the other side: between 0.80 and 0.88 it called most reports true and not w
 
 A negative here is "a reader did not flag it", not "it is fine", and the sets are small. They are not too
 rough to show where the recall is being lost, and they disagree with the panel in a useful way: of the 20
-items both panel labellers called right in files a reviewer had read, a reviewer had listed 7. A blind
+items both panel labellers called right in files a reviewer had read, a reviewer had listed 7. An independent
 labeller shown a claim checks the claim; a reviewer reading a file lists what stood out. Both are evidence and neither is
 ground truth, so a rule should be asked to satisfy both.
 
@@ -1243,7 +1243,7 @@ when the words are unchanged.
 **Whatever the parser can decide can be shipped and scored without the model.** Round 3 was drawn entirely
 from findings Jev never saw.
 
-**A rule's default status should say what was measured.** A rule runs by default when a blind panel has
+**A rule's default status should say what was measured.** A rule runs by default when an independent panel has
 called its errors and warnings right at its shipped thresholds, or when it reports only what the parser
 decides for certain. A rule whose question or candidate has been
 rewritten since is **experimental** and runs only when asked for (`--experimental`, `--rule`, or `"on"` in
@@ -1264,7 +1264,7 @@ pnpm exec varlock run -- sh scripts/live-all.sh
 #   the same on corpus-code-2: 558 files from 64 other repositories   → the 160 kept defects nothing has been tuned against
 #   the gold-set table of §26 for both corpora: does each question rank a real defect above an unflagged candidate?
 #   the demo project with and without its config, and the author's fixtures
-pnpm panel:draw --round 4 --corpus corpus-code-2 --reported 14        # then the blind panel, on items no change here has seen
+pnpm panel:draw --round 4 --corpus corpus-code-2 --reported 14        # then the independent panel, on items no change here has seen
 ```
 
 **What each rewrite has to beat.** The gold set of §26 also scores the versions the experimental rules
@@ -1406,7 +1406,7 @@ before reporting, which is the same instruction that makes a labeller useful.
 On 2026-11-21 every rule ran live against `jev-1.14.0` on both corpora (`scripts/live-all.sh`), which
 answers what §28 left waiting. Round 4 then drew 163 items from the second corpus (558 files from 64
 repositories that no rule, threshold or question was shaped against) and one Opus and one Fable labeller
-labelled each item blind. The labellers agreed with each other on 148 of 163 items (91%).
+labelled each item without seeing the linter's result. The labellers agreed with each other on 148 of 163 items (91%).
 
 "Loud" below means reported as an error or a warning. "Right" means both labellers said the claim is true
 and worth raising in review.
@@ -1467,7 +1467,7 @@ section needs a third corpus, or a new round on words not yet drawn, to be score
 
 Section 31 changed four rules and their status on one round of labels. Two more corpora were fetched to
 test that (seeds 3 and 4; repositories an earlier corpus had sampled were dropped, leaving 473 files from 55
-repositories and 496 files from 56). Each was classified live and labelled blind by one Opus and one Fable
+repositories and 496 files from 56). Each was classified live and labelled independently by one Opus and one Fable
 labeller, who agreed on 94% and 95% of items.
 
 Between rounds 4 and 5, four agents each reworked one rule against the round 4 notes:
@@ -1479,7 +1479,7 @@ Between rounds 5 and 6 came four smaller changes from the round 5 notes: no swal
 test files or around `try { module.exports = X } catch {}`, no function-name candidates for a `calc…` or
 `check…` that returns nothing, and higher thresholds for the test-title rewrite and the guard rule.
 
-Errors and warnings a blind panel called right, per round, each on code the rule had not been tuned against:
+Errors and warnings an independent panel called right, per round, each on code the rule had not been tuned against:
 
 | Rule | Round 4 | Round 5 | Round 6 | Pooled |
 | --- | --- | --- | --- | --- |
@@ -1517,15 +1517,15 @@ What this shows:
 **What Jev does do is narrow.** Across the three corpora it classified 15,560 candidates in 1,527 files for
 about $0.55 and reported 532 of them. Of the reports the panel read, 28% were right; of the unreported
 candidates it read, drawn from just under the thresholds, 4 of 85 were. And the second reader is reliable:
-when one labeller called a report right, the other did so 85 to 89% of the time, working blind and
+when one labeller called a report right, the other did so 85 to 89% of the time, working without the linter's result and
 independently. So the measured shape of a useful tool is two stages: Jev picks a few hundred places out of
 fifteen thousand, and a reasoning model that can open the file settles each. `docs/verify-findings.md` is
 that second stage as a prompt for a coding agent. It was not yet built into the CLI (§33 builds it). The 85 to 89% is agreement
-between blind labellers; an agent that is shown Jev's result first is measured below.
+between independent labellers; an agent that is shown Jev's result first is measured below.
 
 **The second stage was then tried.** A Sonnet agent and a Haiku agent each followed
 `docs/verify-findings.md` over the 187 reports of rounds 5 and 6, seeing Jev's result, and what they kept
-was scored against the blind panel's labels:
+was scored against the independent panel's labels:
 
 | Reader of the 187 reports | Kept | Kept and right by the panel | Of the panel's 57 right reports, kept |
 | --- | --- | --- | --- |
@@ -1566,7 +1566,7 @@ for whatever the excerpt leaves out.
 first run rejected findings with the reason that another rule had already raised the same test. The
 instructions now say a duplicate is decided on its own merits.
 
-Scored against the blind panel's labels for rounds 5 and 6, on the 159 of the 180 current findings the
+Scored against the independent panel's labels for rounds 5 and 6, on the 159 of the 180 current findings the
 panel had labelled:
 
 | Reader | Findings with panel labels | Kept | Kept and right by the panel | Of the panel's 56 right findings, kept |
@@ -1617,7 +1617,7 @@ reader, Snap's list is the most precise measured here and the shortest.
 
 Three cautions. The thresholds are Jev's, and Snap's probabilities sit higher on some rules (on the demo
 project it scored three function-name findings at 0.91 to 0.97 where Jev scored 0.72 to 0.85), so a
-threshold set against Snap would move these numbers. The 33 new labels were not as blind as the panel's:
+threshold set against Snap would move these numbers. The 33 new labels had less withheld than the panel's:
 every item in that batch was something Snap had reported, where a panel round mixes in unreported
 candidates. And each row is one run on corpora the second reader's instructions were fitted to (§33).
 Not tried: the two models' reports together, handed to one second reader.

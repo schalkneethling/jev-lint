@@ -6,8 +6,8 @@
 //   node scripts/corpus/sample.ts [--corpus corpus] [--reported 8] [--unreported 5] [--seed 1] [--exclude <rule>]...
 //
 // Writes <corpus>/label-sample.json, which keeps the probabilities and severities the labeller must
-// not see; <corpus>/label-items/<id>.json, the blind items to load into the label bench; and
-// <corpus>/label-sample-blind.json, the same items in one document to hand over.
+// not see; <corpus>/label-items/<id>.json, the items, without the linter's results, to load into the label bench; and
+// <corpus>/label-sample-items.json, the same items in one document to hand over.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { allRules, htmlRules } from "../../src/rules/index.ts";
@@ -106,7 +106,7 @@ const items = ordered.map((j, n) => {
 // The same items in one document, for a labeller who is not running the bench. Neither form carries a
 // probability or a severity: what the tool concluded is exactly what the labels are there to check.
 const drawnFrom = corpus.code ? "open-source JavaScript and TypeScript corpus" : "Tranco corpus";
-writeFileSync(`${values.corpus}/label-sample-blind.json`, JSON.stringify({ createdFor: `seed-${corpus.seed} ${drawnFrom}, blind labelling round`, items }));
+writeFileSync(`${values.corpus}/label-sample-items.json`, JSON.stringify({ createdFor: `seed-${corpus.seed} ${drawnFrom}, independent labelling round`, items }));
 
 console.table(
   rules.map((rule) => {

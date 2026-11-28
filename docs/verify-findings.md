@@ -49,12 +49,12 @@ would otherwise end up inside the JSON.
 The report is `{ "elements": [...], "stats": {...} }`. Each element has `file`, `line`, `column`, `snippet`
 and a list of `findings`, each with `rule`, `severity`, `probability`, `message` and `checked` (the exact
 words Jev was shown). Tell the agent not to lean on `probability` or `severity`: they say how sure Jev was of
-words it read out of context, and in three blind rounds they did not separate right reports from wrong ones.
+words it read out of context, and in three independent rounds they did not separate right reports from wrong ones.
 
 ## What to expect
 
 `--verify` was run once over the third and fourth corpora (969 files, 180 findings with `--experimental`), and
-what it kept was scored against the blind panel's labels for the 159 findings the panel had labelled
+what it kept was scored against the independent panel's labels for the 159 findings the panel had labelled
 ([findings §33](findings.md)):
 
 | Reader | Findings with panel labels | Kept | Kept and right by the panel | Of the panel's 56 right findings, kept |
@@ -74,7 +74,7 @@ it is one run: a first run of the fourth corpus kept 15 and a second kept 19.
 
 Before `--verify` existed, coding agents were handed the report by hand.
 
-Measured on 187 reports from two corpora no rule was tuned against, and scored against two blind labellers
+Measured on 187 reports from two corpora no rule was tuned against, and scored against two independent labellers
 (one Opus, one Fable) who had read the same files ([findings §32](findings.md)):
 
 | Reader | Kept | Kept and right by the labellers | Of the 57 right reports, kept |
