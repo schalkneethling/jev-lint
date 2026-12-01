@@ -1,0 +1,17 @@
+{
+  "$schema": "https://calavera.schalkneethling.com/calavera.config.schema.json",
+  "version": 1,
+  "profile": "minimal",
+  "packageManager": "pnpm",
+  "integrations": ["github-repository-controls"],
+  "integrationOptions": {
+    "github-repository-controls": {
+      "repository": "schalkneethling/semantic-lint",
+      "defaultBranch": "main",
+      "requiredChecks": [],
+      "mergeMethods": ["merge", "squash"],
+      "codeqlLanguages": ["actions", "javascript-typescript"]
+    }
+  },
+  "scripts": {}
+}

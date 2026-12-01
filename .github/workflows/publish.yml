@@ -1,0 +1,205 @@
+# Publishes the package to npm when a GitHub release is published. See docs/releasing.md.
+#
+# npm trusts this file by name (publish.yml) and the publish environment, with no npm token stored
+# anywhere. Renaming either means changing the trusted publisher on npmjs.com as well.
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Reads the pnpm version from packageManager in package.json.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+
+      # The lowest major that engines.node in package.json allows, as in ci.yml.
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      # The tag and the release's prerelease setting are typed by hand, and package.json decides
+      # what npm receives, so the three must agree before anything else runs.
+      - name: Check the release against package.json
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: node scripts/check-release.ts
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Check types
+        run: pnpm run typecheck
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Check package
+        run: pnpm run package:check
+
+  build:
+    name: Pack package
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Create package directory
+        run: |
+          package_dir="${RUNNER_TEMP}/npm-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$package_dir"
+          echo "PACKAGE_DIR=$package_dir" >> "$GITHUB_ENV"
+
+      # prepack in package.json builds dist/ first.
+      - name: Create package tarball
+        run: pnpm pack --pack-destination "$PACKAGE_DIR"
+
+      - name: Upload package tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm-package-${{ github.run_id }}-${{ github.run_attempt }}/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the tarball the build job made and runs no code from the repository, so nothing that
+  # ran with the project's dependencies installed can ask npm for an identity.
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Pinned for this job only. Node.js 24.8.0 bundles npm 11.6.0, and trusted publishing needs
+      # npm 11.5.1 or newer. This is independent of engines.node and of the version the tests run on.
+      - name: Setup Node.js for publish
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.8.0"
+          package-manager-cache: false
+
+      - name: Ensure npm is new enough for trusted publishing
+        run: |
+          required_npm="11.5.1"
+          current_npm="$(npm --version)"
+          node - "$current_npm" "$required_npm" <<'NODE'
+          const [current, required] = process.argv.slice(2);
+          const parts = (version) => version.split(".").map((part) => Number.parseInt(part, 10));
+          const [have, need] = [parts(current), parts(required)];
+          // The first part that differs decides; equal versions are new enough.
+          const differs = [0, 1, 2].find((index) => have[index] !== need[index]);
+          if (differs !== undefined && !(have[differs] > need[differs])) {
+            console.error(`Trusted publishing needs npm ${required} or newer; found ${current}.`);
+            process.exit(1);
+          }
+          console.log(`npm ${current} satisfies ${required}.`);
+          NODE
+
+      - name: Download package tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm-package-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publish to npm
+        run: |
+          set -euo pipefail
+          package_dir="${RUNNER_TEMP}/npm-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          tarball="$(find "$package_dir" -type f -name '*.tgz' -print -quit)"
+
+          if [ -z "$tarball" ]; then
+            echo "No package tarball found in downloaded artifact." >&2
+            find "$package_dir" -maxdepth 3 -type f -print
+            exit 1
+          fi
+          tarball="$(realpath "$tarball")"
+
+          # Read the name and version from the tarball, which is what npm receives.
+          field() {
+            tar -xOf "$tarball" package/package.json |
+              node -e 'let body=""; process.stdin.on("data", (chunk) => body += chunk); process.stdin.on("end", () => process.stdout.write(JSON.parse(body)[process.argv[1]]))' "$1"
+          }
+          package_name="$(field name)"
+          package_version="$(field version)"
+
+          # Run npm from an empty directory, so it reads no .npmrc from the repository.
+          publish_dir="${RUNNER_TEMP}/npm-publish-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$publish_dir"
+          cd "$publish_dir"
+
+          # A rerun after a publish that succeeded must not fail, and only an explicit "not found"
+          # from the registry means the version is free. Any other failure stops the job.
+          view_output="$(mktemp)"
+          if npm view "${package_name}@${package_version}" version --registry https://registry.npmjs.org >"$view_output" 2>&1; then
+            if [ "$(cat "$view_output")" = "$package_version" ]; then
+              echo "${package_name}@${package_version} is already published. Nothing to do."
+              exit 0
+            fi
+            if [ -s "$view_output" ]; then
+              cat "$view_output" >&2
+              echo "Unexpected answer from the registry." >&2
+              exit 1
+            fi
+          elif ! grep -Eq '(^|[[:space:]])(E404|404)([[:space:]]|$)' "$view_output"; then
+            cat "$view_output" >&2
+            exit 1
+          fi
+          echo "Confirmed ${package_name}@${package_version} is not published."
+
+          # A prerelease goes to the next tag, so latest only ever names a stable version. Build
+          # metadata (after +) may hold a hyphen, so only the part before it decides.
+          version_core="${package_version%%+*}"
+          dist_tag=latest
+          if [[ "$version_core" == *-* ]]; then
+            dist_tag=next
+          fi
+
+          npm publish "$tarball" --ignore-scripts --tag "$dist_tag" --registry https://registry.npmjs.org

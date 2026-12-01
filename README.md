@@ -543,3 +543,10 @@ those. [Findings §31 and §32](docs/findings.md).
 
 `fixtures/<html|code>/<rule-id>/bad/` holds files in which every candidate should be reported, and `good/` files in
 which none should.
+
+## Releasing
+
+Publishing a GitHub release publishes the package to npm through `.github/workflows/publish.yml`, with no
+npm token stored. [docs/releasing.md](docs/releasing.md) has the one-time set-up and the steps for each
+release, and [docs/repository-controls.md](docs/repository-controls.md) the GitHub settings the repository
+is meant to have.
