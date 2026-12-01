@@ -21,8 +21,9 @@ import { join } from "node:path";
 // Findings listed in the feedback itself. The report file has them all.
 const LISTED = 20;
 const CACHED_RUN_MS = 20_000;
-// Two cached runs and a live one fit inside the hook's own limit in hooks.json (150 seconds), so that
-// this script, and not a timeout, decides what happens when a model is slow.
+// Two cached runs and a live one, each with the time it can take to stop, fit inside the hook's own
+// limit in hooks.json (150 seconds), so that this script, and not a timeout, decides what happens when a
+// model is slow.
 const LIVE_RUN_MS = 90_000;
 // How long a run that is out of time gets to stop before it is killed outright.
 const GRACE_MS = 2_000;
@@ -61,11 +62,17 @@ async function stopTree(child) {
       return false;
     }
   };
-  signal("SIGTERM");
-  const deadline = Date.now() + GRACE_MS;
   // Signal 0 sends nothing, and fails once no process of the group is left.
-  while (GROUPS && signal(0) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 100));
-  if (GROUPS && signal(0)) signal("SIGKILL");
+  const gone = async () => {
+    const deadline = Date.now() + GRACE_MS;
+    while (GROUPS && signal(0) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 100));
+    return !(GROUPS && signal(0));
+  };
+  signal("SIGTERM");
+  if (await gone()) return;
+  // A process can ignore the request to stop. It cannot ignore being killed, and that too takes a moment.
+  signal("SIGKILL");
+  await gone();
 }
 
 /**

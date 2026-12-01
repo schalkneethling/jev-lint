@@ -78,10 +78,18 @@ function isReportFinding(value: unknown): value is ReportFinding {
   );
 }
 
-/** The findings of a report, or one sentence saying why the file is not a report this module can read. */
-function findingsOf(report: unknown): Listed[] | string {
+/**
+ * The findings of a report and the model it names first, or one sentence saying why the file is not a
+ * report this module can read. Everything read from the report later is checked here.
+ */
+function readReport(report: unknown): { findings: Listed[]; firstModel: string | undefined } | string {
   const elements = isObject(report) ? report.elements : undefined;
   if (!Array.isArray(elements)) return "The report is not a jev-lint JSON report: it has no `elements`. Write one with --format json.";
+  // A report written before reports named their models has no `models`.
+  const models = (report as Record<string, unknown>).models;
+  if (models !== undefined && !(Array.isArray(models) && models.every((model) => isObject(model) && typeof model.id === "string"))) {
+    return "The report is not a jev-lint JSON report: its `models` is not a list of the models asked, each with an `id`.";
+  }
   const listed: Listed[] = [];
   for (const [index, element] of elements.entries()) {
     const wrong = `The report is not a jev-lint JSON report: element ${index + 1}`;
@@ -93,17 +101,17 @@ function findingsOf(report: unknown): Listed[] | string {
       listed.push({ ...finding, file: element.file, line: element.line });
     }
   }
-  return listed;
+  return { findings: listed, firstModel: (models as { id: string }[] | undefined)?.[0]?.id };
 }
 
 /** Who reported a finding, and what each model scored it, whether one model was asked or several. */
-function scoresOf(finding: ReportFinding, report: unknown): Pick<OutcomeRecord, "reported_by" | "p"> {
+function scoresOf(finding: ReportFinding, firstModel: string | undefined): Pick<OutcomeRecord, "reported_by" | "p"> {
   if (finding.models) return { reported_by: finding.reported_by ?? [], p: Object.fromEntries(finding.models.map(({ provider, p }) => [provider, p])) };
   // No answers means no model was asked: the parser decided it.
   if (Object.keys(finding.measurements).length === 0) return { reported_by: [DECIDED_BY_CODE], p: {} };
-  const [only] = (report as { models?: { id: string }[] }).models ?? [];
-  // A report written before reports named their models was a run on the default one.
-  const provider = only?.id ?? "jev";
+  // One model was asked, so it is the first the report names. A report that names none was written before
+  // reports named their models, by a run on the default one.
+  const provider = firstModel ?? "jev";
   return { reported_by: [provider], p: { [provider]: finding.probability } };
 }
 
@@ -133,8 +141,9 @@ export interface Recorded {
  */
 export function recordOutcomes(report: unknown, given: unknown, log: OutcomeRecord[], at: string): Recorded {
   const problems: string[] = [];
-  const findings = findingsOf(report);
-  if (typeof findings === "string") return { records: [], unchanged: 0, problems: [findings] };
+  const read = readReport(report);
+  if (typeof read === "string") return { records: [], unchanged: 0, problems: [read] };
+  const { findings, firstModel } = read;
 
   const { by, outcomes } = (given ?? {}) as { by?: unknown; outcomes?: unknown };
   if (typeof by !== "string" || by.trim() === "") problems.push('The outcomes file needs `by`: who settled the findings, such as "Fable 5.2 in Claude Code".');
@@ -194,7 +203,7 @@ export function recordOutcomes(report: unknown, given: unknown, log: OutcomeReco
       line: finding.line,
       severity: finding.severity,
       message: finding.message,
-      ...scoresOf(finding, report),
+      ...scoresOf(finding, firstModel),
       ...now,
     });
   }

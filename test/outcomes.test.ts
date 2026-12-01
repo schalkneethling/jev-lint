@@ -80,6 +80,20 @@ test("a report with a malformed element or finding is refused in one sentence, a
   assert.match(refused({ elements: [REPORT.elements[0], { file: "b.ts", line: 4, findings: [{ id: "eeeeeeee55555555" }] }] }).problems[0]!, /element 2 \(b\.ts:4\) holds a finding without the fields/);
   assert.match(refused({ elements: [{ file: "b.ts", line: 4, findings: [finding("eeeeeeee55555555", "doc", { models: [{ provider: "jev" }] })] }] }).problems[0]!, /element 1 \(b\.ts:4\)/);
   assert.match(refused({ elements: [{ file: "b.ts", line: 4, findings: [finding("eeeeeeee55555555", "doc", { measurements: null })] }] }).problems[0]!, /element 1/);
+
+  // The report's own list of models is read when one model was asked, to name who reported a finding.
+  const oneModel = [{ file: "b.ts", line: 4, findings: [finding("eeeeeeee55555555", "doc", {})] }];
+  const settled = { by: "a reader", outcomes: [{ id: "eeeeeeee", outcome: "fixed", reason: "r" }] };
+  for (const models of [{}, "jev", [{}], [{ id: 1 }], null]) {
+    assert.deepEqual(recordOutcomes({ models, elements: oneModel }, settled, [], AT), {
+      records: [],
+      unchanged: 0,
+      problems: ["The report is not a jev-lint JSON report: its `models` is not a list of the models asked, each with an `id`."],
+    });
+  }
+  // A report that names no models was written before reports did, by a run on the default model.
+  assert.deepEqual(recordOutcomes({ elements: oneModel }, settled, [], AT).records[0]!.reported_by, ["jev"]);
+  assert.deepEqual(recordOutcomes({ models: [], elements: oneModel }, settled, [], AT).records[0]!.reported_by, ["jev"]);
 });
 
 test("a finding already in the log needs no new outcome, the same outcome adds nothing, and a new one replaces it", () => {
