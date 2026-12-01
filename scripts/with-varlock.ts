@@ -21,7 +21,7 @@ const home = resolve(import.meta.dirname, "..");
 const cli = resolve(home, "src/cli.ts");
 const args = process.argv.slice(2);
 // The flags of `src/cli.ts` under which no model is asked.
-const asksNoModel = ["--cache-only", "--instructions", "--record-outcomes", "--outcomes"].some((flag) => args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)));
+const asksNoModel = ["--help", "-h", "--cache-only", "--instructions", "--record-outcomes", "--outcomes"].some((flag) => args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)));
 
 const [command, argv] = asksNoModel
   ? [process.execPath, [cli, ...args]]

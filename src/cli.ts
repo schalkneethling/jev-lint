@@ -2,8 +2,8 @@
 import { appendFileSync, existsSync, globSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { matchesGlob as globMatches } from "node:path";
 import { dirname, relative, resolve } from "node:path";
-import { parseArgs } from "node:util";
 import { readAxeReport, type AxeResult } from "./axe/report.ts";
+import { readArgs, USAGE } from "./cli-options.ts";
 import { configFileOf, configureRules, loadConfig, widen } from "./config.ts";
 import { readBaseline, rootOf, writeBaseline } from "./engine/baseline.ts";
 import { AnswerCache, JsonStore } from "./engine/cache.ts";
@@ -50,35 +50,16 @@ const GENERATED = /\.(min|bundle)\.[cm]?js$|\.d\.[cm]?ts$/;
 
 const started = performance.now();
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    axe: { type: "string" },
-    isolation: { type: "string", default: "candidate" },
-    rule: { type: "string", multiple: true },
-    format: { type: "string", default: "stylish" },
-    output: { type: "string" },
-    evidence: { type: "boolean", default: false },
-    "no-cache": { type: "boolean", default: false },
-    "cache-only": { type: "boolean", default: false },
-    changed: { type: "boolean", default: false },
-    since: { type: "string" },
-    config: { type: "string" },
-    experimental: { type: "boolean", default: false },
-    "min-probability": { type: "string" },
-    baseline: { type: "string" },
-    "write-baseline": { type: "string" },
-    provider: { type: "string" },
-    verify: { type: "boolean", default: false },
-    "verify-model": { type: "string" },
-    debug: { type: "boolean", default: false },
-    instructions: { type: "boolean", default: false },
-    "record-outcomes": { type: "string" },
-    report: { type: "string" },
-    outcomes: { type: "boolean", default: false },
-    "outcomes-log": { type: "string", default: "semantic-lint-outcomes.jsonl" },
-  },
-});
+const args = readArgs(process.argv.slice(2));
+if (args.kind === "help") {
+  console.log(USAGE);
+  process.exit(0);
+}
+if (args.kind === "mistake") {
+  console.error(`${args.message}\nRun semantic-lint --help for the options.`);
+  process.exit(2);
+}
+const { values, positionals } = args;
 
 // What a reader is told to do with each finding: the text `--verify` sends, for an agent that settles the
 // findings itself. Printed from here so that there is one copy of it, wherever semantic-lint is installed.
@@ -124,41 +105,12 @@ if (values["record-outcomes"] || values.outcomes) {
   process.exit(0);
 }
 
-if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.isolation as Isolation)) {
-  console.error(
-    [
-      "Usage: semantic-lint <file|dir|url>... [options]",
-      "       semantic-lint --axe <full-report.json>    lint every page in an axe-aggregate-reporter report and join the results",
-      "",
-      "  --rule <id>          run only this rule (repeatable)",
-      "  --format <name>      stylish (default), json, github (annotations for a GitHub Actions job), html, or html-fragment",
-      "  --output <file>      write the report to a file instead of stdout",
-      "  --evidence           stylish: show Jev's measurements and code's facts under each finding",
-      "  --isolation <mode>   candidate (default), rule, or file",
-      "  --changed            classify only what overlaps uncommitted changes (and untracked files)",
-      "  --since <ref>        classify only what changed since the branch left <ref>, as a pull request shows it",
-      "  --baseline <file>    leave out findings this baseline file already records",
-      "  --write-baseline <file>  record every current finding as the baseline, then exit 0",
-      "  --experimental       also run the opt-in rules: those an independent panel called right less than half the time",
-      "  --min-probability <p>  also report, for review, everything at this probability or above: a longer list for a second reader to confirm",
-      "  --verify             have a second reader open each reported file and keep only the findings it confirms; runs Claude Code (`claude`), which must be installed and signed in",
-      "  --verify-model <name>  the same, with the reader you name: sonnet (what --verify uses) or haiku, which scored as well for far less",
-      "  --provider <names>   the decision model that answers the rules' questions: jev (default) or snap, SubQ's Snap.",
-      "                       Name several, separated by commas (jev,snap), to ask each and report which of them made each finding.",
-      "                       Without it, `providers` in the config file decides",
-      "  --instructions       print what a reader is told to do with each finding (what --verify sends), then exit",
-      "",
-      "       semantic-lint --record-outcomes <outcomes.json> --report <report.json>   record what a reader decided about a report's findings",
-      "       semantic-lint --outcomes                  how the recorded findings turned out, per set of models and per rule (--format json for JSON)",
-      "",
-      "  --outcomes-log <file>  the log both of those use; by default semantic-lint-outcomes.jsonl in the working directory",
-      "  --debug              add how the run was set up, what each model did and how long it took, and what came close to being",
-      "                       reported: the `debug` field of a json report, and standard error for any other format",
-      "  --config <file>      config file; by default semantic-lint.config.ts (or .mts, .mjs, .js) in the first directory given",
-      "  --no-cache           ask Jev again even for unchanged input",
-      "  --cache-only         never call Jev; classify only what the cache can answer (needs no API key)",
-    ].join("\n"),
-  );
+if (positionals.length === 0 && !values.axe) {
+  console.error(USAGE);
+  process.exit(2);
+}
+if (!ISOLATIONS.includes(values.isolation as Isolation)) {
+  console.error(`--isolation takes ${ISOLATIONS.join(", ")}; it was given ${JSON.stringify(values.isolation)}.\nRun semantic-lint --help for the options.`);
   process.exit(2);
 }
 
