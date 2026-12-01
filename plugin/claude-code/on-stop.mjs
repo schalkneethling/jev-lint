@@ -47,9 +47,11 @@ mkdirSync(dataDir, { recursive: true });
 
 // Windows has no process groups: there, only the command itself can be stopped.
 const GROUPS = process.platform !== "win32";
+// What `lint` returns for a run that is out of time and would not stop. Nothing is started beside it.
+const STUCK = Symbol("a run that would not stop");
 
 /**
- * Stops a run and everything it started, and returns once they are gone. The command can be a launcher
+ * Stops a run and everything it started, and says whether they are gone. The command can be a launcher
  * that starts a key manager that starts the linter. Stopping the launcher alone would leave the linter
  * asking models after its time is up, while the fallback run starts beside it.
  */
@@ -69,15 +71,15 @@ async function stopTree(child) {
     return !(GROUPS && signal(0));
   };
   signal("SIGTERM");
-  if (await gone()) return;
+  if (await gone()) return true;
   // A process can ignore the request to stop. It cannot ignore being killed, and that too takes a moment.
   signal("SIGKILL");
-  await gone();
+  return gone();
 }
 
 /**
- * Runs jev-lint over the uncommitted changes and returns its JSON report, or undefined when it could
- * not run or ran out of time.
+ * Runs jev-lint over the uncommitted changes and returns its JSON report, undefined when it could not
+ * run or ran out of time, or `STUCK` when it ran out of time and is still running.
  */
 function lint(extraArgs, timeout) {
   return new Promise((settle) => {
@@ -89,7 +91,7 @@ function lint(extraArgs, timeout) {
     let outOfTime = false;
     const timer = setTimeout(() => {
       outOfTime = true;
-      stopTree(child).then(() => settle(undefined));
+      stopTree(child).then((stopped) => settle(stopped ? undefined : STUCK));
     }, timeout);
     child.on("error", () => {
       clearTimeout(timer);
@@ -114,10 +116,20 @@ function lint(extraArgs, timeout) {
 // project. It shows whether the project has opted in and whether anything changed, and it is the whole
 // report when every changed candidate has been classified before.
 let report = await lint(["--cache-only"], CACHED_RUN_MS);
-if (report === undefined || report.debug.run.config === null || report.debug.run.files.read === 0) allowStop();
+if (report === undefined || report === STUCK || report.debug.run.config === null || report.debug.run.files.read === 0) allowStop();
 // Some changed candidates have no cached answer, so the models are asked. If that fails, what the cache
 // answered is still reported.
-if (report.stats.unanswered > 0) report = (await lint([], LIVE_RUN_MS)) ?? (await lint(["--cache-only"], CACHED_RUN_MS)) ?? report;
+if (report.stats.unanswered > 0) {
+  const live = await lint([], LIVE_RUN_MS);
+  if (live === undefined) {
+    // The cache is read again because the failed run may have added answers to it before it stopped.
+    const cached = await lint(["--cache-only"], CACHED_RUN_MS);
+    if (cached !== undefined && cached !== STUCK) report = cached;
+  } else if (live !== STUCK) {
+    report = live;
+  }
+  // After a run that would not stop, no other run is started beside it: the first report stands.
+}
 
 let seen = [];
 try {
