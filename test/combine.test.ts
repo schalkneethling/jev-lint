@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { noul } from "@typesafe-ai/sdk";
-import { agreementOf, combine, costOf, nearMisses, reportersOf, totalOf, type ProviderRun } from "../src/engine/combine.ts";
+import { agreementOf, classifiedPerRule, combine, costOf, nearMisses, reportersOf, totalOf, type ProviderRun } from "../src/engine/combine.ts";
 import { run } from "../src/engine/run.ts";
-import { defineCodeRule } from "../src/engine/types.ts";
+import { defineCodeRule, type Finding } from "../src/engine/types.ts";
 import { debugReport } from "../src/report/debug.ts";
 import { json } from "../src/report/json.ts";
 import { stylish } from "../src/report/stylish.ts";
@@ -118,4 +118,69 @@ test("the debug report says what each model classified and reported, and how the
   assert.deepEqual(debug.agreement, { "first+second": 1, first: 1, second: 1, code: 1 });
   assert.equal(debug.nearMisses.total, 1);
   assert.equal(debug.elapsedMs, 41);
+});
+
+/** A run that holds the findings given and nothing else, as `combine` reads one. */
+const holding = (id: string, findings: Finding[]): ProviderRun => ({
+  provider: { id, model: `${id}-1`, usdPerMillionInputTokens: 1, thresholdsTuned: true },
+  result: { findings, classifications: [], reported: [], stats: { requests: 0, questions: 0, cacheHits: 0, inputTokens: 0, unanswered: 0, suppressed: 0, unchanged: 0, baselined: 0 } },
+  elapsedMs: 1,
+});
+
+/** A finding of a rule that merges a repeated pattern, reported from line 1 for the lines given. */
+const repeated = (lines: number[]): Finding => ({
+  id: "same-words",
+  ruleId: "aria-label-justified",
+  file: "p.html",
+  loc: { line: 1, col: 1 },
+  severity: "review",
+  p: 0.45,
+  message: lines.length > 1 ? `${lines.length} elements in this file: the label repeats the text` : "the label repeats the text",
+  pattern: "the label repeats the text",
+  checked: { label: "Read more" },
+  measurements: { repeats: 0.9 },
+  facts: {},
+  ...(lines.length > 1 && { occurrences: lines.map((line) => ({ loc: { line, col: 1 }, checked: { label: "Read more" } })) }),
+});
+
+test("a repeated pattern lists every place any model found it, and says how many that is", () => {
+  const linesOf = (finding: Finding) => finding.occurrences?.map(({ loc }) => loc.line);
+
+  const [apart] = combine([holding("first", [repeated([1, 2])]), holding("second", [repeated([1, 3])])], ".");
+  assert.deepEqual(linesOf(apart!), [1, 2, 3]);
+  assert.equal(apart!.message, "3 elements in this file: the label repeats the text");
+
+  // One model found it in one place, which is not a merged finding in its run, and the other in two.
+  const [single] = combine([holding("first", [repeated([1])]), holding("second", [repeated([1, 3])])], ".");
+  assert.deepEqual(linesOf(single!), [1, 3]);
+  assert.equal(single!.message, "2 elements in this file: the label repeats the text");
+
+  const [same] = combine([holding("first", [repeated([1, 2])]), holding("second", [repeated([1, 2])])], ".");
+  assert.deepEqual(linesOf(same!), [1, 2]);
+  assert.equal(same!.message, "2 elements in this file: the label repeats the text");
+
+  const [alone] = combine([holding("first", [repeated([1])]), holding("second", [repeated([1])])], ".");
+  assert.equal(alone!.occurrences, undefined);
+  assert.equal(alone!.message, "the label repeats the text");
+});
+
+test("a rule's candidates are counted once each, also when only one model classified some of them", async () => {
+  const [first, second] = await runs();
+  // The first model has no answer for anything, as when only the cache answers and it holds none of its answers.
+  const silent: ProviderRun = { ...first!, result: { ...first!.result, classifications: [] } };
+  assert.deepEqual([...classifiedPerRule([silent, second!], ".")], [["named", 5]]);
+  assert.deepEqual([...classifiedPerRule([first!, second!], ".")], [["named", 5]]);
+});
+
+test("a rule named like a property every object has is counted like any other", async () => {
+  const [first] = await runs();
+  const renamed = (rule: string): ProviderRun => ({
+    ...first!,
+    result: { ...first!.result, classifications: first!.result.classifications.map((j) => ({ ...j, ruleId: rule })), reported: first!.result.reported.map((j) => ({ ...j, ruleId: rule })) },
+  });
+  const setup = { targets: ["."], config: null, files: { found: 1, read: 1 }, rules: ["constructor"], isolation: "candidate", changed: null, cacheOnly: false, cache: false, minProbability: null, baseline: null };
+  for (const rule of ["constructor", "__proto__"]) {
+    const debug = debugReport([renamed(rule)], [], { run: setup, root: ".", elapsedMs: 1 });
+    assert.deepEqual(Object.entries(debug.providers[0]!.rules), [[rule, { classified: 5, reported: 3 }]]);
+  }
 });

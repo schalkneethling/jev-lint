@@ -13,7 +13,7 @@
 // Input and output are those of https://code.claude.com/docs/en/hooks: the Stop input arrives as JSON on
 // standard input, and `hookSpecificOutput.additionalContext` on standard output keeps the conversation
 // going with that text shown to Claude as hook feedback.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +24,8 @@ const CACHED_RUN_MS = 20_000;
 // Two cached runs and a live one fit inside the hook's own limit in hooks.json (150 seconds), so that
 // this script, and not a timeout, decides what happens when a model is slow.
 const LIVE_RUN_MS = 90_000;
+// How long a run that is out of time gets to stop before it is killed outright.
+const GRACE_MS = 2_000;
 
 const allowStop = () => process.exit(0);
 
@@ -42,30 +44,73 @@ const reportFile = join(dataDir, `report-${sessionId}.json`);
 const seenFile = join(dataDir, `seen-${sessionId}.json`);
 mkdirSync(dataDir, { recursive: true });
 
-/** Runs jev-lint over the uncommitted changes and returns its JSON report, or undefined when it could not run. */
+// Windows has no process groups: there, only the command itself can be stopped.
+const GROUPS = process.platform !== "win32";
+
+/**
+ * Stops a run and everything it started, and returns once they are gone. The command can be a launcher
+ * that starts a key manager that starts the linter. Stopping the launcher alone would leave the linter
+ * asking models after its time is up, while the fallback run starts beside it.
+ */
+async function stopTree(child) {
+  // The run was started as the leader of its own process group, which a negative id addresses whole.
+  const signal = (name) => {
+    try {
+      return GROUPS ? process.kill(-child.pid, name) : child.kill(name);
+    } catch {
+      return false;
+    }
+  };
+  signal("SIGTERM");
+  const deadline = Date.now() + GRACE_MS;
+  // Signal 0 sends nothing, and fails once no process of the group is left.
+  while (GROUPS && signal(0) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 100));
+  if (GROUPS && signal(0)) signal("SIGKILL");
+}
+
+/**
+ * Runs jev-lint over the uncommitted changes and returns its JSON report, or undefined when it could
+ * not run or ran out of time.
+ */
 function lint(extraArgs, timeout) {
-  const { error, status } = spawnSync("jev-lint", [".", "--changed", "--format", "json", "--debug", "--output", reportFile, ...extraArgs], {
-    cwd: input.cwd,
-    stdio: "ignore",
-    timeout,
+  return new Promise((settle) => {
+    const child = spawn("jev-lint", [".", "--changed", "--format", "json", "--debug", "--output", reportFile, ...extraArgs], {
+      cwd: input.cwd,
+      stdio: "ignore",
+      detached: GROUPS,
+    });
+    let outOfTime = false;
+    const timer = setTimeout(() => {
+      outOfTime = true;
+      stopTree(child).then(() => settle(undefined));
+    }, timeout);
+    child.on("error", () => {
+      clearTimeout(timer);
+      settle(undefined);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      // A run that is out of time is settled by `stopTree`, once everything it started has stopped.
+      if (outOfTime) return;
+      // Status 1 is a report that holds an error-level finding. Anything else that is not 0 wrote no report.
+      if (status !== 0 && status !== 1) return settle(undefined);
+      try {
+        settle(JSON.parse(readFileSync(reportFile, "utf8")));
+      } catch {
+        settle(undefined);
+      }
+    });
   });
-  // Status 1 is a report that holds an error-level finding. Anything else that is not 0 wrote no report.
-  if (error || (status !== 0 && status !== 1)) return undefined;
-  try {
-    return JSON.parse(readFileSync(reportFile, "utf8"));
-  } catch {
-    return undefined;
-  }
 }
 
 // First from the answer cache alone, which needs no API key, asks no model and writes nothing into the
 // project. It shows whether the project has opted in and whether anything changed, and it is the whole
 // report when every changed candidate has been classified before.
-let report = lint(["--cache-only"], CACHED_RUN_MS);
+let report = await lint(["--cache-only"], CACHED_RUN_MS);
 if (report === undefined || report.debug.run.config === null || report.debug.run.files.read === 0) allowStop();
 // Some changed candidates have no cached answer, so the models are asked. If that fails, what the cache
 // answered is still reported.
-if (report.stats.unanswered > 0) report = lint([], LIVE_RUN_MS) ?? lint(["--cache-only"], CACHED_RUN_MS) ?? report;
+if (report.stats.unanswered > 0) report = (await lint([], LIVE_RUN_MS)) ?? (await lint(["--cache-only"], CACHED_RUN_MS)) ?? report;
 
 let seen = [];
 try {

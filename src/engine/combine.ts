@@ -1,5 +1,5 @@
 import type { Provider } from "./provider.ts";
-import { idOf, measurementsOf, type RunResult } from "./run.ts";
+import { idOf, measurementsOf, patternMessage, type RunResult } from "./run.ts";
 import type { Classification, Finding, Loc, ModelScore, RunStats } from "./types.ts";
 
 /**
@@ -37,8 +37,8 @@ const byPlace = (a: { file: string; loc: Loc }, b: { file: string; loc: Loc }) =
  * two models agreeing.
  *
  * A finding merged from a pattern that repeats across a file (`mergePatterns`) is matched by the first
- * place the pattern occurs. When two models report the pattern from different first places, it appears
- * once per model.
+ * place the pattern occurs, and lists every place any model found it. When two models report the pattern
+ * from different first places, it appears once per model.
  */
 export function combine(runs: ProviderRun[], root: string | undefined): Finding[] {
   if (runs.length === 1) return runs[0]!.result.findings;
@@ -56,11 +56,32 @@ export function combine(runs: ProviderRun[], root: string | undefined): Finding[
         if (scored === undefined) return [];
         return [{ provider: provider.id, model: provider.model, p: scored.p, severity: scored.severity, measurements: scored.measurements }];
       });
+      const everywhere = withEveryPlace(finding, reported.flatMap((findings) => findings.get(place) ?? []));
       // A candidate that code decided carries no answers, in any run.
       const asked = models.some(({ measurements }) => Object.keys(measurements).length > 0);
-      return asked ? { ...finding, models } : finding;
+      return asked ? { ...everywhere, models } : everywhere;
     })
     .sort(byPlace);
+}
+
+/**
+ * One model can find a repeated pattern on lines 1 and 2 and another on lines 1 and 3. Both report it from
+ * line 1, so they are one finding, and it lists all three lines. A model that reported the first place
+ * alone counts as having found it there.
+ */
+function withEveryPlace(finding: Finding, reporters: Finding[]): Finding {
+  const places = new Map<string, NonNullable<Finding["occurrences"]>[number]>();
+  for (const each of reporters) {
+    const found = each.occurrences ?? [{ loc: each.loc, ...(each.snippet !== undefined && { snippet: each.snippet }), checked: each.checked }];
+    for (const occurrence of found) {
+      const key = `${occurrence.loc.line}:${occurrence.loc.col}`;
+      if (!places.has(key)) places.set(key, occurrence);
+    }
+  }
+  // One place, or a rule with no pattern to describe several: the finding stands as its first reporter made it.
+  if (places.size === 1 || finding.pattern === undefined) return finding;
+  const occurrences = [...places.values()].sort((a, b) => a.loc.line - b.loc.line || a.loc.col - b.loc.col);
+  return { ...finding, message: patternMessage(occurrences.length, finding.pattern), occurrences };
 }
 
 function scoreOf(j: Classification | undefined) {
@@ -99,6 +120,22 @@ export function totalOf(runs: ProviderRun[]): RunStats {
     for (const key of ["suppressed", "unchanged", "baselined"] as const) total[key] = Math.max(total[key], result.stats[key]);
   }
   return total;
+}
+
+/**
+ * How many candidates each rule classified, counting a candidate once however many models classified it.
+ * One model's run is not enough to count from: with only the cache to answer, a model can have no answer
+ * for a candidate that another model reports.
+ */
+export function classifiedPerRule(runs: ProviderRun[], root: string | undefined): Map<string, number> {
+  const places = new Map<string, Set<string>>();
+  for (const { result } of runs) {
+    for (const j of result.classifications) {
+      const ofRule = places.get(j.ruleId) ?? new Set<string>();
+      places.set(j.ruleId, ofRule.add(placeOf(idOf(j, root), j.candidate.loc)));
+    }
+  }
+  return new Map([...places].map(([rule, ofRule]) => [rule, ofRule.size]));
 }
 
 export const costOf = ({ provider, result }: ProviderRun): number => (result.stats.inputTokens / 1_000_000) * provider.usdPerMillionInputTokens;

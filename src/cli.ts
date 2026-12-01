@@ -10,7 +10,7 @@ import { AnswerCache, JsonStore } from "./engine/cache.ts";
 import { changedSince, type LineRanges } from "./engine/changed.ts";
 import { createClaudeReader } from "./engine/claude.ts";
 import type { Ask } from "./engine/client.ts";
-import { combine, costOf, totalOf, type ProviderRun } from "./engine/combine.ts";
+import { classifiedPerRule, combine, costOf, totalOf, type ProviderRun } from "./engine/combine.ts";
 import { parseLog, recordOutcomes, summarise, summaryText } from "./engine/outcomes.ts";
 import { DEFAULT_PROVIDER, providers, type Provider } from "./engine/provider.ts";
 import { run, type SourceFile } from "./engine/run.ts";
@@ -90,7 +90,8 @@ if (values.instructions) {
 // The outcome log (`engine/outcomes.ts`): what became of each finding once somebody read the file.
 if (values["record-outcomes"] || values.outcomes) {
   const logFile = values["outcomes-log"];
-  const { log, unreadable } = parseLog(existsSync(logFile) ? readFileSync(logFile, "utf8") : "");
+  const logged = existsSync(logFile) ? readFileSync(logFile, "utf8") : "";
+  const { log, unreadable } = parseLog(logged);
   if (unreadable > 0) console.error(`${unreadable} line${unreadable === 1 ? "" : "s"} of ${logFile} could not be read and ${unreadable === 1 ? "was" : "were"} left out.`);
 
   if (values["record-outcomes"]) {
@@ -108,10 +109,14 @@ if (values["record-outcomes"] || values.outcomes) {
     };
     const { records, unchanged, problems } = recordOutcomes(read(values.report), read(values["record-outcomes"]), log, new Date().toISOString());
     if (problems.length > 0) {
-      console.error(`Nothing was recorded. ${values["record-outcomes"]} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}:\n${problems.map((problem) => `  ${problem}`).join("\n")}`);
+      // A problem can be in the outcomes file or in the report, and each one says which.
+      console.error(`Nothing was recorded, because of ${problems.length === 1 ? "a problem" : `${problems.length} problems`}:\n${problems.map((problem) => `  ${problem}`).join("\n")}`);
       process.exit(2);
     }
-    if (records.length > 0) appendFileSync(logFile, records.map((record) => `${JSON.stringify(record)}\n`).join(""));
+    // A write that was cut short leaves a last line with no line break. Appending straight after it would
+    // join the first new record to that fragment, and the next read would lose both.
+    const lineBreak = logged !== "" && !logged.endsWith("\n") ? "\n" : "";
+    if (records.length > 0) appendFileSync(logFile, lineBreak + records.map((record) => `${JSON.stringify(record)}\n`).join(""));
     console.error(`Recorded ${records.length} outcome${records.length === 1 ? "" : "s"} in ${logFile}${unchanged > 0 ? `; ${unchanged} already there, unchanged` : ""}.`);
     log.push(...records);
   }
@@ -189,6 +194,10 @@ const ignored = (path: string) => (config.ignore ?? []).some((pattern) => globMa
 // Several models are named the way a suppression directive names several rules: separated by commas.
 // The command line decides, then the project's config, then Jev alone.
 const named = [...new Set(values.provider?.split(",").map((name) => name.trim()) ?? config.providers ?? [DEFAULT_PROVIDER.id])];
+if (named.length === 0) {
+  console.error(`\`providers\` in the config file is empty. Name at least one of: ${providers.map(({ id }) => id).join(", ")}, or leave it out to ask ${DEFAULT_PROVIDER.id}.`);
+  process.exit(2);
+}
 const unknown = named.filter((name) => !providers.some(({ id }) => id === name));
 if (unknown.length > 0) {
   console.error(`Unknown provider "${unknown.join('", "')}". Known providers: ${providers.map(({ id }) => id).join(", ")}`);
@@ -329,9 +338,7 @@ if ((values.verify || values["verify-model"] !== undefined) && findings.length >
 }
 const shown = verification?.findings ?? findings;
 
-// Every model is asked about the same candidates, so the first model's count is each rule's count.
-const classified = new Map<string, number>();
-for (const j of runs[0]!.result.classifications) classified.set(j.ruleId, (classified.get(j.ruleId) ?? 0) + 1);
+const classified = classifiedPerRule(runs, projectDir);
 
 const debug = values.debug
   ? debugReport(runs, shown, {

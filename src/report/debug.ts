@@ -60,9 +60,11 @@ export function debugReport(
   return {
     run: details.run,
     providers: runs.map((run) => {
-      const rules: DebugReport["providers"][number]["rules"] = {};
-      for (const j of run.result.classifications) (rules[j.ruleId] ??= { classified: 0, reported: 0 }).classified++;
-      for (const j of run.result.reported) rules[j.ruleId]!.reported++;
+      // Counted in a map: a custom rule may be called "constructor", which a plain object already has.
+      const perRule = new Map<string, { classified: number; reported: number }>();
+      for (const j of run.result.classifications) perRule.set(j.ruleId, { classified: (perRule.get(j.ruleId)?.classified ?? 0) + 1, reported: 0 });
+      for (const j of run.result.reported) perRule.get(j.ruleId)!.reported++;
+      const rules: DebugReport["providers"][number]["rules"] = Object.fromEntries(perRule);
       return {
         id: run.provider.id,
         model: run.provider.model,

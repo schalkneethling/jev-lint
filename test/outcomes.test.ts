@@ -73,6 +73,15 @@ test("nothing is recorded while a finding has no outcome, or an outcome cannot b
   assert.match(recordOutcomes({ stats: {} }, ALL, [], AT).problems[0]!, /not a jev-lint JSON report/);
 });
 
+test("a report with a malformed element or finding is refused in one sentence, and never read further", () => {
+  const refused = (report: unknown) => recordOutcomes(report, ALL, [], AT);
+  assert.deepEqual(refused({ elements: [{}] }).problems, ["The report is not a jev-lint JSON report: element 1 lacks a `file`, a `line` or a list of `findings`."]);
+  assert.deepEqual(refused({ elements: [null] }).records, []);
+  assert.match(refused({ elements: [REPORT.elements[0], { file: "b.ts", line: 4, findings: [{ id: "eeeeeeee55555555" }] }] }).problems[0]!, /element 2 \(b\.ts:4\) holds a finding without the fields/);
+  assert.match(refused({ elements: [{ file: "b.ts", line: 4, findings: [finding("eeeeeeee55555555", "doc", { models: [{ provider: "jev" }] })] }] }).problems[0]!, /element 1 \(b\.ts:4\)/);
+  assert.match(refused({ elements: [{ file: "b.ts", line: 4, findings: [finding("eeeeeeee55555555", "doc", { measurements: null })] }] }).problems[0]!, /element 1/);
+});
+
 test("a finding already in the log needs no new outcome, the same outcome adds nothing, and a new one replaces it", () => {
   const first = recordOutcomes(REPORT, ALL, [], AT).records;
 
@@ -110,4 +119,20 @@ test("a log is read line by line, and a line that is not a record is left out an
   const { log, unreadable } = parseLog(`${JSON.stringify(record)}\n\n{"id": "half-written\n{"id":"x","outcome":"unknown","reported_by":[]}\n`);
   assert.deepEqual(log, [record]);
   assert.equal(unreadable, 2);
+});
+
+test("the same models are one group whichever was named first, and no reader's name collides with an object's own properties", () => {
+  const [both] = recordOutcomes(REPORT, ALL, [], AT).records;
+  const reversed: OutcomeRecord = { ...both!, id: "ffffffff66666666", reported_by: ["snap", "jev"], by: "constructor", rule: "__proto__" };
+  const summary = summarise([both!, reversed]);
+
+  assert.deepEqual(Object.keys(summary.byReporters), ["jev+snap"]);
+  assert.equal(summary.byReporters["jev+snap"]!.findings, 2);
+  // The record keeps the order the run named them in.
+  assert.deepEqual(reversed.reported_by, ["snap", "jev"]);
+
+  assert.deepEqual(Object.keys(summary.byReader).sort(), ["a reader", "constructor"]);
+  assert.deepEqual(Object.entries(summary.byReader).find(([by]) => by === "constructor")![1], { fixed: 1, left: 0, suppressed: 0, rejected: 0, findings: 1, worthRaising: 1 });
+  assert.deepEqual(Object.keys(summary.byRule).sort(), ["__proto__", "doc"]);
+  assert.match(summaryText(summary, "log.jsonl"), /constructor +1 +0 +0 +0 +1 of 1 \(100%\)/);
 });

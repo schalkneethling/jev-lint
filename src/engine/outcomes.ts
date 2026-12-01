@@ -63,10 +63,37 @@ interface Listed extends ReportFinding {
 /** Ids are long. A reader may give the first characters of one, as a report's table shows it. */
 const SHORTEST_PREFIX = 8;
 
-function findingsOf(report: unknown): Listed[] | undefined {
-  const elements = (report as { elements?: unknown } | null)?.elements;
-  if (!Array.isArray(elements)) return undefined;
-  return elements.flatMap((element: { file: string; line: number; findings: ReportFinding[] }) => element.findings.map((finding) => ({ ...finding, file: element.file, line: element.line })));
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Whether a value has every field of a report's finding that this module reads, each of the type it reads it as. */
+function isReportFinding(value: unknown): value is ReportFinding {
+  if (!isObject(value)) return false;
+  const { id, rule, severity, probability, message, measurements, reported_by: reportedBy, models } = value;
+  return (
+    [id, rule, severity, message].every((text) => typeof text === "string") &&
+    typeof probability === "number" &&
+    isObject(measurements) &&
+    (reportedBy === undefined || (Array.isArray(reportedBy) && reportedBy.every((name) => typeof name === "string"))) &&
+    (models === undefined || (Array.isArray(models) && models.every((model) => isObject(model) && typeof model.provider === "string" && typeof model.p === "number")))
+  );
+}
+
+/** The findings of a report, or one sentence saying why the file is not a report this module can read. */
+function findingsOf(report: unknown): Listed[] | string {
+  const elements = isObject(report) ? report.elements : undefined;
+  if (!Array.isArray(elements)) return "The report is not a jev-lint JSON report: it has no `elements`. Write one with --format json.";
+  const listed: Listed[] = [];
+  for (const [index, element] of elements.entries()) {
+    const wrong = `The report is not a jev-lint JSON report: element ${index + 1}`;
+    if (!isObject(element) || typeof element.file !== "string" || typeof element.line !== "number" || !Array.isArray(element.findings)) {
+      return `${wrong} lacks a \`file\`, a \`line\` or a list of \`findings\`.`;
+    }
+    for (const finding of element.findings) {
+      if (!isReportFinding(finding)) return `${wrong} (${element.file}:${element.line}) holds a finding without the fields a report gives each one.`;
+      listed.push({ ...finding, file: element.file, line: element.line });
+    }
+  }
+  return listed;
 }
 
 /** Who reported a finding, and what each model scored it, whether one model was asked or several. */
@@ -107,7 +134,7 @@ export interface Recorded {
 export function recordOutcomes(report: unknown, given: unknown, log: OutcomeRecord[], at: string): Recorded {
   const problems: string[] = [];
   const findings = findingsOf(report);
-  if (findings === undefined) return { records: [], unchanged: 0, problems: ["The report is not a jev-lint JSON report: it has no `elements`. Write one with --format json."] };
+  if (typeof findings === "string") return { records: [], unchanged: 0, problems: [findings] };
 
   const { by, outcomes } = (given ?? {}) as { by?: unknown; outcomes?: unknown };
   if (typeof by !== "string" || by.trim() === "") problems.push('The outcomes file needs `by`: who settled the findings, such as "Fable 5.2 in Claude Code".');
@@ -196,7 +223,7 @@ export type Tally = Record<Outcome, number> & { findings: number; worthRaising: 
 export interface Summary {
   /** Findings in the log, each counted once at its latest outcome. */
   total: Tally;
-  /** By the models that reported it, joined with "+" as `agreementOf` joins them: "jev+snap", "jev", "code". */
+  /** By the models that reported it, in alphabetical order and joined with "+": "jev+snap", "jev", "code". */
   byReporters: { [reporters: string]: Tally };
   byRule: { [rule: string]: Tally };
   /** By who settled it. */
@@ -210,19 +237,30 @@ export interface Summary {
  */
 export function summarise(log: OutcomeRecord[]): Summary {
   const empty = (): Tally => ({ fixed: 0, left: 0, suppressed: 0, rejected: 0, findings: 0, worthRaising: 0 });
-  const summary: Summary = { total: empty(), byReporters: {}, byRule: {}, byReader: {} };
+  const total = empty();
+  // Counted in maps, because a group's name is whatever a reader or a config file wrote: looked up on a
+  // plain object, a reader called "constructor" would find the object's own inherited property.
+  const byReporters = new Map<string, Tally>();
+  const byRule = new Map<string, Tally>();
+  const byReader = new Map<string, Tally>();
   const count = (tally: Tally, outcome: Outcome) => {
     tally[outcome]++;
     tally.findings++;
     if (WORTH_RAISING.includes(outcome)) tally.worthRaising++;
   };
+  const countIn = (groups: Map<string, Tally>, name: string, outcome: Outcome) => {
+    const tally = groups.get(name) ?? empty();
+    groups.set(name, tally);
+    count(tally, outcome);
+  };
   for (const record of latestOf(log).values()) {
-    count(summary.total, record.outcome);
-    count((summary.byReporters[record.reported_by.join("+")] ??= empty()), record.outcome);
-    count((summary.byRule[record.rule] ??= empty()), record.outcome);
-    count((summary.byReader[record.by] ??= empty()), record.outcome);
+    count(total, record.outcome);
+    // Sorted: the same two models are one group whichever of them a run named first.
+    countIn(byReporters, record.reported_by.toSorted().join("+"), record.outcome);
+    countIn(byRule, record.rule, record.outcome);
+    countIn(byReader, record.by, record.outcome);
   }
-  return summary;
+  return { total, byReporters: Object.fromEntries(byReporters), byRule: Object.fromEntries(byRule), byReader: Object.fromEntries(byReader) };
 }
 
 /** The summary as a terminal reads it: one table per way of grouping, largest group first. */

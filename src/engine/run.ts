@@ -149,6 +149,9 @@ function toFinding(j: Classification, severity: Finding["severity"], { source, a
  * A page that repeats its visible text in two hundred aria-labels has one habit, not two hundred defects.
  * Classifications stay per element; only the report merges them, at the first place the pattern occurs.
  */
+/** What a finding says when it stands for a pattern found in several places of one file. */
+export const patternMessage = (places: number, pattern: string) => `${places} elements in this file: ${pattern}`;
+
 export function mergePatterns(findings: Finding[]): Finding[] {
   const groups = Map.groupBy(findings, (f) => (f.pattern === undefined ? Symbol() : `${f.file}\0${f.ruleId}\0${f.severity}\0${f.pattern}`));
   return [...groups.values()].map((group) => {
@@ -157,7 +160,7 @@ export function mergePatterns(findings: Finding[]): Finding[] {
     return {
       ...first!,
       p: Math.max(...group.map((f) => f.p)),
-      message: `${group.length} elements in this file: ${first!.pattern}`,
+      message: patternMessage(group.length, first!.pattern!),
       occurrences: group.map(({ loc, snippet, checked }) => ({ loc, ...(snippet !== undefined && { snippet }), checked })),
     };
   });

@@ -21,12 +21,14 @@ something a reviewer wants raised. You can open the file, so you settle each one
 From the project's root:
 
 ```bash
-jev-lint . --changed --format json --debug --output "${TMPDIR:-/tmp}/jev-lint-report.json"
+jev-lint . --changed --format json --debug --output "${TMPDIR:-/tmp}/jev-lint-report-1.json"
 ```
 
 - `--changed` classifies only what overlaps uncommitted changes and untracked files. To check a branch
   the way a pull request shows it, replace it with `--since origin/main` (or the branch's base).
-- `--output` is required: the report must come from the file, never from standard output.
+- `--output` is required: the report must come from the file, never from standard output. Every run
+  gets a file of its own (`-1`, then `-2`), because step 5 records outcomes against the report they came
+  from, and a later run must not overwrite it.
 - Add no `--provider` unless the user asks. The project's `jev-lint.config.ts` decides which decision
   models are asked.
 - Exit status 0 means no error-level finding, and 1 means at least one. Both wrote a report. With
@@ -37,7 +39,7 @@ jev-lint . --changed --format json --debug --output "${TMPDIR:-/tmp}/jev-lint-re
 - If the `jev-lint` command is not found, tell the user it is not installed and point them at the
   repository in this skill's `compatibility` field. Do not install it yourself.
 
-If the report has no elements, say so in one line, quote the run details (step 5) and stop.
+If this first report has no elements, say so in one line, quote the run details (step 7) and stop.
 
 ## 2. Read how a finding is settled
 
@@ -63,7 +65,7 @@ finding you act on it (step 4).
                                  "models":      [{ "provider", "model", "p", "severity", "measurements" }],
                                  "measurements", "facts" }] }],
   "stats":     { … },
-  "debug":     { "run", "providers", "agreement", "nearMisses", "elapsedMs" }       how the run went, for step 5
+  "debug":     { "run", "providers", "agreement", "nearMisses", "elapsedMs" }       how the run went, for step 7
 }
 ```
 
@@ -92,33 +94,11 @@ code, and whether a careful reviewer would want it raised. Then give the finding
 Never suppress a finding to make the list shorter. A directive records "we looked, and it is deliberate"
 for the next reader, so it needs a reason that is true.
 
-After the last finding, if you changed any file, run step 1 once more. Settle anything new the same way.
-Do not run it a third time: report what is left as `left`.
+## 5. Record the outcomes
 
-## 5. Report what happened
-
-End with this table, one row per finding, so that runs can be compared with each other:
-
-| id | rule | where | reported by | outcome | reason |
-| --- | --- | --- | --- | --- | --- |
-| first 8 characters of `id` | `rule` | `file:line` | each model in `models` with its `p`, marking the ones not in `reported_by`; "parser" when there are none | one of the four outcomes | one sentence naming the code that decided it |
-
-Under the table, quote the run from the report's `debug` field, without rounding or rewording the numbers:
-
-- the models asked, each with its `elapsedMs`, `costUsd`, and its `stats.questions`, `stats.cacheHits` and
-  `stats.requests`;
-- `run.files` (found and read) and `run.changed`;
-- `agreement`, when present;
-- `nearMisses.total`, and the first three of `nearMisses.shown` when you fixed or left a finding in the
-  same file as one of them;
-- `elapsedMs` for the whole run.
-
-If a first run and a second run both happened, quote both.
-
-## 6. Record the outcomes
-
-The table above is gone when the conversation is. So that the numbers add up across sessions, write what
-you decided to a file outside the project, in this shape:
+Your report at the end is gone when the conversation is. So that the numbers add up across sessions,
+record what you decided as soon as the last finding of a report is settled, and before you run the linter
+again. Write it to a file outside the project, in this shape:
 
 ```json
 {
@@ -130,20 +110,49 @@ you decided to a file outside the project, in this shape:
 ```
 
 `id` is a finding's `id` or at least its first 8 characters, `outcome` is one of `fixed`, `suppressed`,
-`rejected` and `left`, and `reason` is the sentence from your table. Then record it against the report
-the findings came from:
+`rejected` and `left`, and `reason` is one sentence naming the code that decided it. Then record it
+against the report the findings came from:
 
 ```bash
-jev-lint --record-outcomes "${TMPDIR:-/tmp}/jev-lint-outcomes.json" --report "${TMPDIR:-/tmp}/jev-lint-report.json"
+jev-lint --record-outcomes "${TMPDIR:-/tmp}/jev-lint-outcomes-1.json" --report "${TMPDIR:-/tmp}/jev-lint-report-1.json"
 ```
 
 Every finding in the report needs an outcome, in your file or already in the log from an earlier run.
-Exit status 2 lists what is wrong and records nothing: correct the file and run it again. When you ran
-step 1 twice, record each report that had findings.
+Exit status 2 lists what is wrong and records nothing: correct the file and run it again.
 
 The log is `jev-lint-outcomes.jsonl` in the directory you run the command from. Tell the user it is
-there, and do not commit it unless they ask. `jev-lint --outcomes` prints how the findings recorded so
-far turned out: quote its first line at the end of your report.
+there, and do not commit it unless they ask.
+
+## 6. Check your changes, once
+
+If you changed any file, run step 1 once more, writing to `jev-lint-report-2.json`. A second report with
+no elements is the good case: there is nothing to settle or record, so go on to step 7. Otherwise settle
+what it holds (step 4) and record that report too (step 5), with an outcomes file of its own. A finding
+you recorded from the first report needs no outcome again.
+
+Do not run the linter a third time. A finding that your second round of changes might have left is not
+yours to chase: say so in your report.
+
+## 7. Report what happened
+
+End with this table, one row per finding of every report, so that runs can be compared with each other:
+
+| id | rule | where | reported by | outcome | reason |
+| --- | --- | --- | --- | --- | --- |
+| first 8 characters of `id` | `rule` | `file:line` | each model in `models` with its `p`, marking the ones not in `reported_by`; "parser" when there are none | one of the four outcomes | the reason you recorded |
+
+Under the table, quote each run from its report's `debug` field, without rounding or rewording the numbers:
+
+- the models asked, each with its `elapsedMs`, `costUsd`, and its `stats.questions`, `stats.cacheHits` and
+  `stats.requests`;
+- `run.files` (found and read) and `run.changed`;
+- `agreement`, when present;
+- `nearMisses.total`, and the first three of `nearMisses.shown` when you fixed or left a finding in the
+  same file as one of them;
+- `elapsedMs` for the whole run.
+
+Last, run `jev-lint --outcomes`, which prints how the findings recorded so far turned out, and quote its
+first line.
 
 jev-lint keeps its answers in `.jev-lint-cache/` under the directory it is run from. If that directory is
 new and git does not ignore it, tell the user, and do not commit it.
