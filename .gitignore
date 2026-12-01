@@ -1,4 +1,5 @@
-node_modules/
+# No trailing slash: a link named node_modules, as a second worktree has, is ignored as well as the directory.
+node_modules
 .env.local
 .jev-lint-cache/
 # Every corpus keeps only its manifest in the repo. Snapshots, the axe report, classifications, and label
