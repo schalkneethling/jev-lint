@@ -284,7 +284,8 @@ debug details, and record each outcome in a log, so that runs on a real project 
 The Agent Plugins format carries skills and MCP servers and nothing else, so the hook exists for Claude
 Code only. When Claude finishes a turn it lints the uncommitted changes and hands Claude the findings it
 has not shown in that session. It runs only in a project that has a jev-lint config file, and exits
-quietly when anything is missing, so enabling the plugin does nothing in your other projects.
+quietly when anything is missing, so enabling the plugin does nothing in your other projects. It works
+on macOS and Linux, and does nothing on Windows, where it has never been run.
 
 To try it:
 

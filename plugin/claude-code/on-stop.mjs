@@ -30,6 +30,12 @@ const GRACE_MS = 2_000;
 
 const allowStop = () => process.exit(0);
 
+// macOS and Linux only. A run that is out of time is stopped together with everything it started, which
+// relies on process groups, and Windows has none. The Windows way of stopping a tree of processes has never
+// been run against this hook, so until it has, the hook does nothing there: a hook that could leave a run
+// asking models after its time is up is worse than no hook.
+if (process.platform === "win32") allowStop();
+
 let input;
 try {
   input = JSON.parse(readFileSync(0, "utf8"));
@@ -45,8 +51,6 @@ const reportFile = join(dataDir, `report-${sessionId}.json`);
 const seenFile = join(dataDir, `seen-${sessionId}.json`);
 mkdirSync(dataDir, { recursive: true });
 
-// Windows has no process groups, which are how a run and everything it started are stopped together.
-const GROUPS = process.platform !== "win32";
 // What `lint` returns for a run that is out of time and would not stop. Nothing is started beside it.
 const STUCK = Symbol("a run that would not stop");
 
@@ -56,13 +60,6 @@ const STUCK = Symbol("a run that would not stop");
  * asking models after its time is up, while the fallback run starts beside it.
  */
 async function stopTree(child) {
-  if (!GROUPS) {
-    // On Windows the command is asked to stop, and what it started can be neither stopped nor watched
-    // from here. So the run is never said to be gone, and nothing is started beside it. Stopping the
-    // whole tree there takes `taskkill`, and this hook has not been run on Windows.
-    child.kill();
-    return false;
-  }
   // The run was started as the leader of its own process group, which a negative id addresses whole.
   const signal = (name) => {
     try {
@@ -93,7 +90,8 @@ function lint(extraArgs, timeout) {
     const child = spawn("jev-lint", [".", "--changed", "--format", "json", "--debug", "--output", reportFile, ...extraArgs], {
       cwd: input.cwd,
       stdio: "ignore",
-      detached: GROUPS,
+      // The leader of a process group of its own, so that `stopTree` can address all of it.
+      detached: true,
     });
     let outOfTime = false;
     const timer = setTimeout(() => {
