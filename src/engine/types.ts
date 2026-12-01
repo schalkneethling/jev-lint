@@ -1,5 +1,5 @@
 import type { JsonValue, Question, ResultFor } from "@typesafe-ai/sdk";
-import type { CodeDoc } from "../code/parse.ts";
+import type { CodeDoc } from "../code/doc.ts";
 import type { HtmlDoc } from "../html/parse.ts";
 
 export interface Loc {

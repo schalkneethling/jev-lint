@@ -248,7 +248,7 @@ const renderer =
   urls.length > 0
     ? await import("./html/render.ts").catch((error: NodeJS.ErrnoException) => {
         if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-        console.error("Linting a URL renders the page with Playwright, which is not installed. Add it to the project (npm install playwright) and run again.");
+        console.error("Linting a URL renders the page with Playwright, which is not installed. Add it to the project (npm install playwright), install its browser (npx playwright install chromium), and run again.");
         process.exit(2);
       })
     : undefined;

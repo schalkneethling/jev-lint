@@ -1,4 +1,4 @@
-import type { CodeComment, CodeDoc } from "../../code/parse.ts";
+import type { CodeComment, CodeDoc } from "../../code/doc.ts";
 import type { Candidate } from "../../engine/types.ts";
 import type { CommentKindAnswer } from "./comment-kind.ts";
 import { limits } from "../limits.ts";

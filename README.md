@@ -68,8 +68,13 @@ npm install --save-dev @schalkneethling/semantic-lint
 npx semantic-lint path/to/project
 ```
 
-Linting a URL renders the page with Playwright, which the package does not install. Add `playwright` to
-the project when you need that.
+Linting a URL renders the page in Chromium through Playwright, which the package does not install. When
+you need that, add both to the project:
+
+```sh
+npm install --save-dev playwright
+npx playwright install chromium
+```
 
 ### API keys
 
@@ -124,6 +129,10 @@ several live steps in a row, chain them in one process so that one unlock covers
 ```sh
 pnpm exec varlock run -- sh scripts/live-all.sh   # classifies both code corpora, measures recall, lints the demo, runs the fixtures
 ```
+
+A config file in the project you lint cannot import `@schalkneethling/semantic-lint` until the package
+is installed there. Until then, export a plain object from it, which needs no import, or import
+`defineConfig` by path from this checkout's `src/index.ts`.
 
 `pnpm build` writes `dist/`, the JavaScript the package ships. Node runs this repository's TypeScript
 directly and refuses to for a file inside `node_modules`, so an installed package has to be JavaScript
@@ -444,7 +453,8 @@ the project. `--write-baseline` records a full run and refuses `--changed`, `--s
 Everything in it is optional. [examples/demo](examples/demo) has one that uses four of its five fields.
 
 ```ts
-// `defineConfig` only adds type checking. A plain object as the default export works too.
+// `defineConfig` only adds type checking, and this import needs the package installed in the project.
+// Without it, export the object as it is: `export default { ... }`.
 import { defineConfig } from "@schalkneethling/semantic-lint";
 
 export default defineConfig({

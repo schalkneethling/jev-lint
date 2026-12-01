@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { noul } from "@typesafe-ai/sdk";
-import type { CodeDoc } from "./code/parse.ts";
+import type { CodeDoc } from "./code/doc.ts";
 import { DEFAULT_THRESHOLDS, defineCodeRule, type AnyRule, type Candidate, type Thresholds } from "./engine/types.ts";
 import { clip } from "./rules/code/shared.ts";
 
