@@ -139,7 +139,15 @@ End with this table, one row per finding of every report, so that runs can be co
 
 | id | rule | where | reported by | outcome | reason |
 | --- | --- | --- | --- | --- | --- |
-| first 8 characters of `id` | `rule` | `file:line` | each model in `models` with its `p`, marking the ones not in `reported_by`; "parser" when there are none | one of the four outcomes | the reason you recorded |
+| first 8 characters of `id` | `rule` | `file:line` | who reported it, with each probability (see below) | one of the four outcomes | the reason you recorded |
+
+What goes under *reported by* depends on how many models were asked:
+
+- The finding has `models`, so several were asked: name each model with its `p`, and mark the ones that
+  are not in `reported_by`.
+- It has no `models` and its `measurements` is not empty, so one model was asked: name the one model in
+  the report's top-level `models`, with the finding's `probability`.
+- Its `measurements` is empty: write "parser". No model was asked.
 
 Under the table, quote each run from its report's `debug` field, without rounding or rewording the numbers:
 

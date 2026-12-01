@@ -210,14 +210,34 @@ export function recordOutcomes(report: unknown, given: unknown, log: OutcomeReco
   return problems.length > 0 ? { records: [], unchanged: 0, problems } : { records, unchanged, problems };
 }
 
-/** Reads a log's text. A line that is not a record (a half-written last line) is left out and counted. */
+/** Whether a line of the log holds every field of a record, each of the type the summary reads it as. */
+function isOutcomeRecord(value: unknown): value is OutcomeRecord {
+  if (!isObject(value)) return false;
+  const { at, by, id, rule, file, line, severity, message, reported_by: reportedBy, p, outcome, reason } = value;
+  return (
+    [at, by, id, rule, file, severity, message, reason].every((text) => typeof text === "string") &&
+    typeof line === "number" &&
+    Array.isArray(reportedBy) &&
+    reportedBy.every((name) => typeof name === "string") &&
+    isObject(p) &&
+    Object.values(p).every((probability) => typeof probability === "number") &&
+    typeof outcome === "string" &&
+    Object.hasOwn(OUTCOMES, outcome)
+  );
+}
+
+/**
+ * Reads a log's text. A line that is not a whole record (a half-written last line, or one a person edited
+ * a field out of) is left out and counted, so that the summary never counts a finding with no reader, rule
+ * or reason.
+ */
 export function parseLog(text: string): { log: OutcomeRecord[]; unreadable: number } {
   const log: OutcomeRecord[] = [];
   let unreadable = 0;
   for (const line of text.split("\n").filter((each) => each.trim() !== "")) {
     try {
-      const record = JSON.parse(line) as OutcomeRecord;
-      if (typeof record.id !== "string" || !Object.hasOwn(OUTCOMES, record.outcome) || !Array.isArray(record.reported_by)) throw new Error("not a record");
+      const record: unknown = JSON.parse(line);
+      if (!isOutcomeRecord(record)) throw new Error("not a record");
       log.push(record);
     } catch {
       unreadable++;

@@ -135,6 +135,24 @@ test("a log is read line by line, and a line that is not a record is left out an
   assert.equal(unreadable, 2);
 });
 
+test("a log line that lacks a field, or holds one of the wrong kind, is not counted as a settled finding", () => {
+  const [record] = recordOutcomes(REPORT, ALL, [], AT).records;
+  const { by: _by, ...noReader } = record!;
+  const incomplete = [
+    { id: "broken", outcome: "fixed", reported_by: [] },
+    noReader,
+    { ...record, reported_by: ["jev", 7] },
+    { ...record, p: { jev: "high" } },
+    { ...record, line: "3" },
+    { ...record, reason: null },
+    [record],
+  ];
+  const { log, unreadable } = parseLog([record, ...incomplete].map((line) => JSON.stringify(line)).join("\n"));
+  assert.deepEqual(log, [record]);
+  assert.equal(unreadable, incomplete.length);
+  assert.equal(summarise(log).total.findings, 1);
+});
+
 test("the same models are one group whichever was named first, and no reader's name collides with an object's own properties", () => {
   const [both] = recordOutcomes(REPORT, ALL, [], AT).records;
   const reversed: OutcomeRecord = { ...both!, id: "ffffffff66666666", reported_by: ["snap", "jev"], by: "constructor", rule: "__proto__" };
