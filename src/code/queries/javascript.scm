@@ -1,4 +1,4 @@
-; What jev-lint extracts from JavaScript and TypeScript. The TypeScript and TSX grammars extend the
+; What semantic-lint extracts from JavaScript and TypeScript. The TypeScript and TSX grammars extend the
 ; JavaScript one, so this file serves all three. Supporting another language means another grammar
 ; and another file with these same capture names; the rules never see a syntax tree.
 ;

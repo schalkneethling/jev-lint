@@ -1,17 +1,17 @@
 /**
  * Inline suppression, in the shape developers already know from ESLint:
  *
- *   // jev-lint-disable-next-line function-name-matches-body -- get* accessors memoise here
- *   // jev-lint-disable-line
- *   /* jev-lint-disable comment-describes-code *\/        (the whole file)
- *   <!-- jev-lint-disable-next-line link-text-purpose -->
+ *   // semantic-lint-disable-next-line function-name-matches-body -- get* accessors memoise here
+ *   // semantic-lint-disable-line
+ *   /* semantic-lint-disable comment-describes-code *\/        (the whole file)
+ *   <!-- semantic-lint-disable-next-line link-text-purpose -->
  *
  * Rule ids are separated by commas; with none, every rule is suppressed. Text after ` -- ` is the reason,
  * for the reader. A directive must open its comment, and one whose rule list cannot be read is ignored. A classification is probabilistic, so a team needs a way to record "we looked, it is fine"
  * next to the code, where the next reviewer and the next run both see it.
  */
 // What follows a comment's opening delimiter when the comment is a directive.
-const DIRECTIVE = /^(?:\/\/+|\/\*+|<!--)\s*jev-lint-disable(-next-line|-line)?(?![\w-])([^\n]*?)(?:\s--\s[^\n]*?)?\s*(?:\*\/|-->)?\s*$/;
+const DIRECTIVE = /^(?:\/\/+|\/\*+|<!--)\s*semantic-lint-disable(-next-line|-line)?(?![\w-])([^\n]*?)(?:\s--\s[^\n]*?)?\s*(?:\*\/|-->)?\s*$/;
 
 type Rules = Set<string> | "all";
 
@@ -28,7 +28,7 @@ const merge = (into: Rules | undefined, more: Rules): Rules => (into === "all" |
 
 /**
  * Reads directives from comments: each comment as written, with the line it starts on. Taking comments and
- * not source text is what keeps the words "jev-lint-disable" in a string literal from switching anything off.
+ * not source text is what keeps the words "semantic-lint-disable" in a string literal from switching anything off.
  */
 export function suppressionsFrom(comments: { text: string; line: number; lastLine?: number }[]): Suppressions {
   const byLine = new Map<number, Rules>();

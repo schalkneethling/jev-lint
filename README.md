@@ -1,4 +1,4 @@
-# jev-lint
+# semantic-lint
 
 A spike exploring semantic linting with [Jev](https://docs.typesafe.ai/), TypeSafe's System One model.
 It reports problems that depend on what words mean, which pattern-matching linters cannot see:
@@ -58,14 +58,70 @@ A rule is one file in `src/rules/html/` or `src/rules/code/`. The contract is in
 
 ## Setup
 
-Requires Node 24, pnpm, the 1Password CLI (`op`) with desktop app integration, and a TypeSafe API key.
-[Varlock](https://varlock.dev) reads the key from 1Password at run time as declared in `.env.schema`, so it
-is never written to disk. Change the `op://` reference there to point at your own item.
+Requires Node 24 or later.
+
+The package is not on npm yet. Until its first release, run it [from a checkout](#from-a-checkout). After
+that:
+
+```sh
+npm install --save-dev @schalkneethling/semantic-lint
+npx semantic-lint path/to/project
+```
+
+Linting a URL renders the page in Chromium through Playwright, which the package does not install. When
+you need that, add both to the project:
+
+```sh
+npm install --save-dev playwright
+npx playwright install chromium
+```
+
+### API keys
+
+semantic-lint reads its keys from the environment, and holds no secret tooling of its own:
+
+| Variable | Read for | Needed |
+| --- | --- | --- |
+| `TYPESAFE_API_KEY` | Jev, the default model | Whenever Jev is asked. |
+| `SUBQ_API_KEY` | Snap | Only when `snap` is asked. |
+
+A run with `--cache-only` asks no model and needs neither.
+
+We recommend [Varlock](https://varlock.dev) for putting them there. It reads each key from your password
+manager when a command starts, so a key is never written to disk, and the file that says where each key
+lives (`.env.schema`) holds no secret and can be committed. This repository's own
+[.env.schema](.env.schema) is a working example for 1Password. There are two ways to set it up:
+
+| Where `.env.schema` lives | Run | Fits |
+| --- | --- | --- |
+| In the project | `varlock run -- npx semantic-lint .` | A team that shares the project. |
+| In a folder of your own | `varlock run --path ~/.config/semantic-lint -- npx semantic-lint .` | One person, across every project. |
+
+A coding agent and the plugin's hook start the command by its name, so with the second set-up put those
+words in a script called `semantic-lint` on your `PATH`.
+
+Anything else that sets the two variables works too: your CI's secrets, or `op run` with an environment
+file.
+
+### From a checkout
+
+Requires pnpm, and for this repository's `.env.schema` the 1Password CLI (`op`) with desktop app
+integration. Change the `op://` references there to point at your own items.
 
 ```sh
 pnpm install
-pnpm exec varlock load   # confirms the key resolves
+pnpm exec varlock load   # confirms the keys resolve
 ```
+
+`pnpm lint` is the linter under Varlock, and every example below uses it. To run the checkout's linter
+from another project, link its launcher once, into any directory on your `PATH`:
+
+```sh
+ln -s "$PWD/scripts/with-varlock.ts" ~/.local/bin/semantic-lint
+```
+
+[scripts/with-varlock.ts](scripts/with-varlock.ts) starts Varlock pointed at this checkout, so the keys
+resolve whichever project the command runs in.
 
 1Password answers only while the machine is unlocked, and a run needs the key only when it starts. For
 several live steps in a row, chain them in one process so that one unlock covers them all:
@@ -73,6 +129,14 @@ several live steps in a row, chain them in one process so that one unlock covers
 ```sh
 pnpm exec varlock run -- sh scripts/live-all.sh   # classifies both code corpora, measures recall, lints the demo, runs the fixtures
 ```
+
+A config file in the project you lint cannot import `@schalkneethling/semantic-lint` until the package
+is installed there. Until then, export a plain object from it, which needs no import, or import
+`defineConfig` by path from this checkout's `src/index.ts`.
+
+`pnpm build` writes `dist/`, the JavaScript the package ships. Node runs this repository's TypeScript
+directly and refuses to for a file inside `node_modules`, so an installed package has to be JavaScript
+([findings §36](docs/findings.md)).
 
 ## Use
 
@@ -93,7 +157,7 @@ pnpm lint path/to/project --experimental       # also run the opt-in rules
 pnpm lint path/to/project --min-probability 0.3 # a longer list, for a second reader to confirm
 pnpm lint path/to/project --verify             # keep only what a second reader (Sonnet) confirms after reading the file
 pnpm lint path/to/project --verify-model haiku # the same with Haiku as the reader, for about a twentieth of the cost
-pnpm lint path/to/project --baseline jev-lint-baseline.json   # only findings the baseline does not record
+pnpm lint path/to/project --baseline semantic-lint-baseline.json   # only findings the baseline does not record
 pnpm lint path/to/project --provider snap                     # ask SubQ's Snap instead of Jev
 pnpm lint path/to/project --provider jev,snap                 # ask both, and say which of them made each finding
 pnpm lint path/to/project --format json --debug               # add how the run went: per model, timings, near misses
@@ -267,43 +331,38 @@ Code.
 
 ```
 plugin/
-├── plugin.json                         the Agent Plugins manifest
-├── skills/jev-lint-changes/SKILL.md    what the agent does: run, settle each finding, report
-├── .claude-plugin/plugin.json          Claude Code's manifest, which names the hook below
+├── plugin.json                              the Agent Plugins manifest
+├── skills/semantic-lint-changes/SKILL.md    what the agent does: run, settle each finding, report
+├── .claude-plugin/plugin.json               Claude Code's manifest, which names the hook below
 └── claude-code/
-    ├── hooks.json                      a Stop hook
-    └── on-stop.mjs                     lints the changed lines when Claude finishes a turn
+    ├── hooks.json                           a Stop hook
+    └── on-stop.mjs                          lints the changed lines when Claude finishes a turn
 ```
 
-The skill is the portable part. It has the agent run `jev-lint . --changed --format json --debug`, settle
-every finding by reading the file (`jev-lint --instructions` prints how), give each one of four outcomes
+The skill is the portable part. It has the agent run `semantic-lint . --changed --format json --debug`, settle
+every finding by reading the file (`semantic-lint --instructions` prints how), give each one of four outcomes
 (fixed, suppressed with a reason, rejected, left for you), end with a table of findings and the run's
 debug details, and record each outcome in a log, so that runs on a real project add up
 ([What became of each finding](#what-became-of-each-finding)).
 
 The Agent Plugins format carries skills and MCP servers and nothing else, so the hook exists for Claude
 Code only. When Claude finishes a turn it lints the uncommitted changes and hands Claude the findings it
-has not shown in that session. It runs only in a project that has a jev-lint config file, and exits
+has not shown in that session. It runs only in a project that has a semantic-lint config file, and exits
 quietly when anything is missing, so enabling the plugin does nothing in your other projects. It works
 on macOS and Linux, and does nothing on Windows, where it has never been run.
 
-To try it:
+To try it, put the `semantic-lint` command on your `PATH` ([Setup](#setup) has the ways), and then:
 
 ```sh
-pnpm link --global                     # in this checkout: puts the `jev-lint` command on your PATH
+echo 'export default { providers: ["jev", "snap"] };' > semantic-lint.config.mjs   # in the project: opt in, and ask both models
 ```
 
 ```sh
-echo 'export default { providers: ["jev", "snap"] };' > jev-lint.config.mjs   # in the project: opt in, and ask both models
+claude --plugin-dir path/to/this/checkout/plugin    # Claude Code; another client loads the same directory its own way
 ```
 
-```sh
-claude --plugin-dir path/to/jev-lint/plugin    # Claude Code; another client loads the same directory its own way
-```
-
-The `jev-lint` command ([bin/jev-lint.ts](bin/jev-lint.ts)) starts Varlock pointed at this checkout, so the
-API keys resolve from 1Password whichever project it runs in. Answers are cached in `.jev-lint-cache/`
-under the directory it runs from, which the project should ignore in git.
+Answers are cached in `.semantic-lint-cache/` under the directory the command runs from, which the project
+should ignore in git.
 
 ### What became of each finding
 
@@ -312,7 +371,7 @@ the file, and the outcome log keeps that:
 
 ```
 report.json ─┐
-             ├─► jev-lint --record-outcomes ─► jev-lint-outcomes.jsonl ─► jev-lint --outcomes
+             ├─► semantic-lint --record-outcomes ─► semantic-lint-outcomes.jsonl ─► semantic-lint --outcomes
 outcomes.json┘   (checks every finding has an outcome)   (one line per finding)   (the summary)
 ```
 
@@ -335,7 +394,7 @@ The reader, a coding agent following the plugin's skill or a person, writes an o
 | `rejected` | Not true of the code, or true and not worth raising. | no |
 
 `--record-outcomes` joins that file with the report it is about and appends one line per finding to
-`jev-lint-outcomes.jsonl` in the working directory (`--outcomes-log <file>` names another). Each line holds
+`semantic-lint-outcomes.jsonl` in the working directory (`--outcomes-log <file>` names another). Each line holds
 the finding, who reported it, every model's probability, the outcome and the reason. Nothing is recorded
 unless every finding in the report has an outcome, in the file or already in the log, so a reader cannot
 leave the awkward ones out. A finding keeps its `id` from run to run, so recording it again with the same
@@ -345,7 +404,7 @@ outcome adds nothing, and a different outcome replaces the earlier one in the su
 (`--format json` for the same as JSON):
 
 ```
-18 findings settled in jev-lint-outcomes.jsonl, each counted at its latest outcome. Worth raising: 9 of 18 (50%).
+18 findings settled in semantic-lint-outcomes.jsonl, each counted at its latest outcome. Worth raising: 9 of 18 (50%).
 
 reported by                fixed  left  suppressed  rejected  worth raising
 jev and snap                   4     3           3         3  7 of 13 (54%)
@@ -360,14 +419,14 @@ changing a rule on them.
 ### Switching a finding off
 
 ```ts
-// jev-lint-disable-next-line function-name-matches-body -- pruning stale carts on read is deliberate
+// semantic-lint-disable-next-line function-name-matches-body -- pruning stale carts on read is deliberate
 function isEmpty(cart) {
   return checkAndPrune(cart);
 }
 
-const isLarge = size > 20 ? "large" : ""; // jev-lint-disable-line
+const isLarge = size > 20 ? "large" : ""; // semantic-lint-disable-line
 
-/* jev-lint-disable comment-describes-code */   // the whole file
+/* semantic-lint-disable comment-describes-code */   // the whole file
 ```
 
 A directive goes where the finding is reported: above a function's declaration (or its doc comment), above
@@ -378,8 +437,8 @@ separated by spaces, a reason without ` -- `) is ignored. In HTML the same direc
 ### Adopting it on an existing project
 
 ```sh
-pnpm lint path/to/project --write-baseline path/to/project/jev-lint-baseline.json   # record today's findings
-pnpm lint path/to/project --baseline path/to/project/jev-lint-baseline.json         # from then on: only new ones
+pnpm lint path/to/project --write-baseline path/to/project/semantic-lint-baseline.json   # record today's findings
+pnpm lint path/to/project --baseline path/to/project/semantic-lint-baseline.json         # from then on: only new ones
 ```
 
 A finding is identified by its rule, its file, and the words that were classified, not by its line. Moving
@@ -390,12 +449,13 @@ the project. `--write-baseline` records a full run and refuses `--changed`, `--s
 
 ### Config file
 
-`jev-lint.config.ts` (or `.mts`, `.mjs`, `.js`) in the directory being linted, or `--config <file>`.
+`semantic-lint.config.ts` (or `.mts`, `.mjs`, `.js`) in the directory being linted, or `--config <file>`.
 Everything in it is optional. [examples/demo](examples/demo) has one that uses four of its five fields.
 
 ```ts
-// `defineConfig` only adds type checking. Import it by path from this checkout, or export a plain object.
-import { defineConfig } from "../jev-lint/src/config.ts";
+// `defineConfig` only adds type checking, and this import needs the package installed in the project.
+// Without it, export the object as it is: `export default { ... }`.
+import { defineConfig } from "@schalkneethling/semantic-lint";
 
 export default defineConfig({
   // Never linted. Globs are relative to the linted directory.
@@ -438,7 +498,8 @@ A custom rule names the fields it asks about in braces, and only those fields ar
 | `catches` (an ignored error) | `code_that_can_fail`, `comment_in_handler`, `comment_above`, `statement_before`, `statement_after` |
 
 `where: { name: /^use[A-Z]/ }` narrows a rule in code before anything is asked. `reportWhen: "no"` reports
-when the answer is no. A full rule built with `defineCodeRule` can go in `custom` too.
+when the answer is no. A full rule built with `defineCodeRule` can go in `custom` too; the package exports
+it, with `defineRule` for markup and the `noul` and `choice` questions a rule asks.
 
 ### A house style is one finding
 

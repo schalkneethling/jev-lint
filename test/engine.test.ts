@@ -57,7 +57,7 @@ test("identical candidates are sent once per run", async () => {
 });
 
 test("a second run is answered entirely from the cache", async () => {
-  const cache = new AnswerCache(mkdtempSync(join(tmpdir(), "jev-lint-")));
+  const cache = new AnswerCache(mkdtempSync(join(tmpdir(), "semantic-lint-")));
   const first = fakeAsk();
   const a = await run(files, { rules: [linkTextPurpose], ask: first.ask, isolation: "candidate", cache });
   const second = fakeAsk();
@@ -153,7 +153,7 @@ test("label-input-type caps a text-typed search box at review, but leaves other 
 });
 
 test("cache-only mode never asks, classifies what the cache answers, and counts the rest as unclassified", async () => {
-  const cache = new AnswerCache(mkdtempSync(join(tmpdir(), "jev-lint-")));
+  const cache = new AnswerCache(mkdtempSync(join(tmpdir(), "semantic-lint-")));
   const warm = fakeAsk();
   await run([{ path: "a.html", source: `<a href="/a">click here</a>` }], { rules: [linkTextPurpose], ask: warm.ask, isolation: "candidate", cache });
 

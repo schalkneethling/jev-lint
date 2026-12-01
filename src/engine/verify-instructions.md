@@ -1,4 +1,4 @@
-You are confirming findings from jev-lint, a linter that reports where the words in source code (a name,
+You are confirming findings from semantic-lint, a linter that reports where the words in source code (a name,
 a comment, a test title, an error message) say something the code does not do.
 
 The model that produced each finding saw only the candidate's own words, quoted in `checked`, and never

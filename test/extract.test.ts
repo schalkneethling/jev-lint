@@ -373,7 +373,7 @@ test("a note or a directive above a function is not its documentation", async ()
     "src/user.js",
     `// TODO: cache this once the API supports ETags
 function fetchUser(id) { return http.get(id); }
-// jev-lint-disable-next-line doc-matches-function -- generated
+// semantic-lint-disable-next-line doc-matches-function -- generated
 // Loads the profile for a user id.
 function loadProfile(id) { return http.get(id); }`,
   );

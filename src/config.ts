@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { noul } from "@typesafe-ai/sdk";
-import type { CodeDoc } from "./code/parse.ts";
+import type { CodeDoc } from "./code/doc.ts";
 import { DEFAULT_THRESHOLDS, defineCodeRule, type AnyRule, type Candidate, type Thresholds } from "./engine/types.ts";
 import { clip } from "./rules/code/shared.ts";
 
@@ -24,7 +24,7 @@ export type CustomRuleSource = keyof typeof SOURCES;
 const FIRST_FIELD: Record<CustomRuleSource, string> = { functions: "name", comments: "comment", tests: "title", guards: "condition", catches: "code_that_can_fail" };
 
 /**
- * A rule written in a config file, without touching jev-lint's source. It is one yes/no classification over
+ * A rule written in a config file, without touching semantic-lint's source. It is one yes/no classification over
  * one kind of thing the parser already extracts. Fields are named in braces:
  *
  *   {
@@ -116,7 +116,7 @@ export function fromCustomRule(rule: CustomRule): AnyRule {
   });
 }
 
-const CONFIG_FILES = ["jev-lint.config.ts", "jev-lint.config.mts", "jev-lint.config.mjs", "jev-lint.config.js"];
+const CONFIG_FILES = ["semantic-lint.config.ts", "semantic-lint.config.mts", "semantic-lint.config.mjs", "semantic-lint.config.js"];
 
 /** The config file a run reads: the one named by `path`, or the first config file found in `dir`. */
 export const configFileOf = (dir: string, path?: string): string | undefined =>
@@ -153,7 +153,7 @@ export function configureRules(builtIn: AnyRule[], config: Config): AnyRule[] {
     return [setting && setting !== "on" ? { ...rule, thresholds: { ...rule.thresholds, ...setting } } : rule];
   });
   for (const rule of config.custom ?? []) {
-    // The shape a suppression directive can name: `// jev-lint-disable-next-line my-rule`. Checked for every
+    // The shape a suppression directive can name: `// semantic-lint-disable-next-line my-rule`. Checked for every
     // custom rule, declarative or not, and for a missing id, which a plain JavaScript config can have.
     if (typeof rule.id !== "string" || !/^[\w-]+$/.test(rule.id)) throw new Error(`Custom rule id ${JSON.stringify(rule.id)} must be a string of letters, digits, hyphens and underscores.`);
   }

@@ -28,14 +28,14 @@ export function fingerprintOf(j: Pick<Classification, "ruleId" | "file" | "candi
 
 /**
  * The directory a baseline's file paths are relative to: the one the baseline file is in. Tying it to the file,
- * and not to how the linter was called, means `jev-lint .` and `jev-lint src/a.ts src/b.ts` agree on a fingerprint.
+ * and not to how the linter was called, means `semantic-lint .` and `semantic-lint src/a.ts src/b.ts` agree on a fingerprint.
  */
 export const rootOf = (baselineFile: string) => dirname(resolve(baselineFile));
 
 export function readBaseline(file: string): Set<string> {
   if (!existsSync(file)) throw new Error(`Baseline file not found: ${file}. Create it with --write-baseline ${file}`);
   const baseline = JSON.parse(readFileSync(file, "utf8")) as Baseline;
-  if (baseline.version !== 1 || !Array.isArray(baseline.findings)) throw new Error(`${file} is not a jev-lint baseline.`);
+  if (baseline.version !== 1 || !Array.isArray(baseline.findings)) throw new Error(`${file} is not a semantic-lint baseline.`);
   return new Set(baseline.findings.map((finding) => finding.fingerprint));
 }
 

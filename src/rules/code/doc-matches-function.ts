@@ -1,5 +1,5 @@
 import { noul } from "@typesafe-ai/sdk";
-import type { CodeFunction } from "../../code/parse.ts";
+import type { CodeFunction } from "../../code/doc.ts";
 import { defineCodeRule, type Candidate } from "../../engine/types.ts";
 import { clip, DIRECTIVE } from "./shared.ts";
 

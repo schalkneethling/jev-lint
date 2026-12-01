@@ -70,12 +70,12 @@ test("nothing is recorded while a finding has no outcome, or an outcome cannot b
   assert.doesNotMatch(faulty.problems.join("\n"), /No outcome for aaaaaaaa/);
   assert.match(faulty.problems.join("\n"), /No outcome for cccccccc/);
 
-  assert.match(recordOutcomes({ stats: {} }, ALL, [], AT).problems[0]!, /not a jev-lint JSON report/);
+  assert.match(recordOutcomes({ stats: {} }, ALL, [], AT).problems[0]!, /not a semantic-lint JSON report/);
 });
 
 test("a report with a malformed element or finding is refused in one sentence, and never read further", () => {
   const refused = (report: unknown) => recordOutcomes(report, ALL, [], AT);
-  assert.deepEqual(refused({ elements: [{}] }).problems, ["The report is not a jev-lint JSON report: element 1 lacks a `file`, a `line` or a list of `findings`."]);
+  assert.deepEqual(refused({ elements: [{}] }).problems, ["The report is not a semantic-lint JSON report: element 1 lacks a `file`, a `line` or a list of `findings`."]);
   assert.deepEqual(refused({ elements: [null] }).records, []);
   assert.match(refused({ elements: [REPORT.elements[0], { file: "b.ts", line: 4, findings: [{ id: "eeeeeeee55555555" }] }] }).problems[0]!, /element 2 \(b\.ts:4\) holds a finding without the fields/);
   assert.match(refused({ elements: [{ file: "b.ts", line: 4, findings: [finding("eeeeeeee55555555", "doc", { models: [{ provider: "jev" }] })] }] }).problems[0]!, /element 1 \(b\.ts:4\)/);
@@ -88,7 +88,7 @@ test("a report with a malformed element or finding is refused in one sentence, a
     assert.deepEqual(recordOutcomes({ models, elements: oneModel }, settled, [], AT), {
       records: [],
       unchanged: 0,
-      problems: ["The report is not a jev-lint JSON report: its `models` is not a list of the models asked, each with an `id`."],
+      problems: ["The report is not a semantic-lint JSON report: its `models` is not a list of the models asked, each with an `id`."],
     });
   }
   // A report that names no models was written before reports did, by a run on the default model.

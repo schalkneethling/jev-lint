@@ -1,4 +1,4 @@
-import type { CodeComment, CodeDoc } from "../../code/parse.ts";
+import type { CodeComment, CodeDoc } from "../../code/doc.ts";
 import type { Candidate } from "../../engine/types.ts";
 import type { CommentKindAnswer } from "./comment-kind.ts";
 import { limits } from "../limits.ts";
@@ -11,7 +11,7 @@ export const clip = (code: string) => (code.length > limits.codeChars ? `${code.
 
 // Instructions to tools, markers, and licence headers are not statements about the code below them.
 // Whole words only: "Todos are loaded lazily" and "Licenses the seat to a user" are prose that starts like a marker.
-export const DIRECTIVE = /^(jev-lint|eslint|prettier|biome|istanbul|c8|v8|@ts-|@vite|#|!|note:|\(c\)|(?:todo|fixme|xxx|hack|copyright|spdx|license)\b)/i;
+export const DIRECTIVE = /^(semantic-lint|eslint|prettier|biome|istanbul|c8|v8|@ts-|@vite|#|!|note:|\(c\)|(?:todo|fixme|xxx|hack|copyright|spdx|license)\b)/i;
 
 /**
  * Comments that explain a statement. API docs are left out: describing what a function does is their job.

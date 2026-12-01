@@ -42,8 +42,8 @@ export function readAxeReport(path: string): Map<string, AxeResult[]> {
 }
 
 /**
- * The axe rules that check the *form* of what each jev-lint rule checks the *meaning* of. When one of
- * these passed on an element that jev-lint reports, the element is valid and false: automation
+ * The axe rules that check the *form* of what each semantic-lint rule checks the *meaning* of. When one of
+ * these passed on an element that semantic-lint reports, the element is valid and false: automation
  * approved it and it still fails the user.
  */
 export const FORM_CHECKS: Record<string, string[]> = {

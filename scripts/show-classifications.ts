@@ -17,7 +17,7 @@ const { classifications } = await run([{ path: target!, source }], {
   rules: allRules.filter((rule) => rule.id === ruleId),
   ask: createAsk(),
   isolation: "candidate",
-  cache: new AnswerCache(".jev-lint-cache"),
+  cache: new AnswerCache(".semantic-lint-cache"),
 });
 
 for (const j of classifications.toSorted((a, b) => b.p - a.p)) {

@@ -25,7 +25,7 @@ import { allRules } from "./rules/index.ts";
 
 const ISOLATIONS: Isolation[] = ["candidate", "rule", "file"];
 const SOURCE_FILES = "**/*.{html,js,mjs,cjs,jsx,ts,mts,cts,tsx}";
-// Directories whose contents nobody in the project wrote by hand, and jev-lint's own cache.
+// Directories whose contents nobody in the project wrote by hand, and semantic-lint's own cache.
 // Copies of other people's libraries are here too: three independent panels called every report on vendored code
 // true and not worth raising, because nobody in the project will edit it (findings §32).
 const NOT_SOURCE = new Set([
@@ -44,7 +44,7 @@ const NOT_SOURCE = new Set([
   ".next",
   ".nuxt",
   ".svelte-kit",
-  ".jev-lint-cache",
+  ".semantic-lint-cache",
 ]);
 const GENERATED = /\.(min|bundle)\.[cm]?js$|\.d\.[cm]?ts$/;
 
@@ -76,12 +76,12 @@ const { values, positionals } = parseArgs({
     "record-outcomes": { type: "string" },
     report: { type: "string" },
     outcomes: { type: "boolean", default: false },
-    "outcomes-log": { type: "string", default: "jev-lint-outcomes.jsonl" },
+    "outcomes-log": { type: "string", default: "semantic-lint-outcomes.jsonl" },
   },
 });
 
 // What a reader is told to do with each finding: the text `--verify` sends, for an agent that settles the
-// findings itself. Printed from here so that there is one copy of it, wherever jev-lint is installed.
+// findings itself. Printed from here so that there is one copy of it, wherever semantic-lint is installed.
 if (values.instructions) {
   console.log(INSTRUCTIONS);
   process.exit(0);
@@ -127,8 +127,8 @@ if (values["record-outcomes"] || values.outcomes) {
 if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.isolation as Isolation)) {
   console.error(
     [
-      "Usage: jev-lint <file|dir|url>... [options]",
-      "       jev-lint --axe <full-report.json>    lint every page in an axe-aggregate-reporter report and join the results",
+      "Usage: semantic-lint <file|dir|url>... [options]",
+      "       semantic-lint --axe <full-report.json>    lint every page in an axe-aggregate-reporter report and join the results",
       "",
       "  --rule <id>          run only this rule (repeatable)",
       "  --format <name>      stylish (default), json, github (annotations for a GitHub Actions job), html, or html-fragment",
@@ -148,13 +148,13 @@ if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.iso
       "                       Without it, `providers` in the config file decides",
       "  --instructions       print what a reader is told to do with each finding (what --verify sends), then exit",
       "",
-      "       jev-lint --record-outcomes <outcomes.json> --report <report.json>   record what a reader decided about a report's findings",
-      "       jev-lint --outcomes                  how the recorded findings turned out, per set of models and per rule (--format json for JSON)",
+      "       semantic-lint --record-outcomes <outcomes.json> --report <report.json>   record what a reader decided about a report's findings",
+      "       semantic-lint --outcomes                  how the recorded findings turned out, per set of models and per rule (--format json for JSON)",
       "",
-      "  --outcomes-log <file>  the log both of those use; by default jev-lint-outcomes.jsonl in the working directory",
+      "  --outcomes-log <file>  the log both of those use; by default semantic-lint-outcomes.jsonl in the working directory",
       "  --debug              add how the run was set up, what each model did and how long it took, and what came close to being",
       "                       reported: the `debug` field of a json report, and standard error for any other format",
-      "  --config <file>      config file; by default jev-lint.config.ts (or .mts, .mjs, .js) in the first directory given",
+      "  --config <file>      config file; by default semantic-lint.config.ts (or .mts, .mjs, .js) in the first directory given",
       "  --no-cache           ask Jev again even for unchanged input",
       "  --cache-only         never call Jev; classify only what the cache can answer (needs no API key)",
     ].join("\n"),
@@ -184,7 +184,7 @@ if (absent.length > 0) {
   process.exit(2);
 }
 
-// The project being linted is the first directory given, which need not be where jev-lint runs from. Its
+// The project being linted is the first directory given, which need not be where semantic-lint runs from. Its
 // config and its ignore globs are read from there. Changed lines are read per directory given (below).
 const isDirectory = (target: string) => !isUrl(target) && statSync(target).isDirectory();
 const projectDir = targets.find(isDirectory) ?? ".";
@@ -242,8 +242,16 @@ if (values.changed || values.since) {
 }
 
 const urls = paths.filter(isUrl);
-// Playwright is only loaded when a page has to be rendered.
-const renderer = urls.length > 0 ? await import("./html/render.ts") : undefined;
+// Playwright is only loaded when a page has to be rendered, and the package does not install it: it is
+// large, and most runs lint files.
+const renderer =
+  urls.length > 0
+    ? await import("./html/render.ts").catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+        console.error("Linting a URL renders the page with Playwright, which is not installed. Add it to the project (npm install playwright), install its browser (npx playwright install chromium), and run again.");
+        process.exit(2);
+      })
+    : undefined;
 const files: SourceFile[] = [];
 for (const path of paths) {
   // An unchanged file has nothing to classify, so it is not even read.
@@ -284,7 +292,7 @@ const asks = asked.map((provider): Ask => {
     process.exit(2);
   }
 });
-const cache = values["no-cache"] ? undefined : new AnswerCache(".jev-lint-cache");
+const cache = values["no-cache"] ? undefined : new AnswerCache(".semantic-lint-cache");
 const baseline = values.baseline ? { known: readBaseline(values.baseline), root: rootOf(values.baseline) } : undefined;
 // Each model is one run over the same files and rules, all asked at the same time. Answers are cached per
 // model, so the runs share a cache directory without reading each other's.
@@ -331,7 +339,7 @@ if ((values.verify || values["verify-model"] !== undefined) && findings.length >
     read: createClaudeReader({ model, cwd, dirs: [...outside] }),
     model,
     sources: new Map(files.filter((file) => !isUrl(file.path)).map((file) => [file.path, file.source])),
-    ...(!values["no-cache"] && { cache: new JsonStore(".jev-lint-cache/verdicts") }),
+    ...(!values["no-cache"] && { cache: new JsonStore(".semantic-lint-cache/verdicts") }),
   });
   verifyMs = performance.now() - begun;
   for (const failure of verification.stats.failures) console.error(`The second reader failed on a batch: ${failure}`);

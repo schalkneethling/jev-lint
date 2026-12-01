@@ -1,12 +1,40 @@
 {
-  "name": "jev-lint",
+  "name": "@schalkneethling/semantic-lint",
   "version": "0.0.0",
   "private": true,
-  "description": "Semantic linting for HTML and JS/TS with TypeSafe's Jev",
-  "type": "module",
-  "bin": {
-    "jev-lint": "bin/jev-lint.ts"
+  "description": "Reports where the words in code (a name, a comment, a doc block, a test title, a label) say something the code does not do, by asking a decision model.",
+  "keywords": [
+    "lint",
+    "linter",
+    "semantic",
+    "code-review",
+    "comments",
+    "tests",
+    "accessibility",
+    "html",
+    "typescript"
+  ],
+  "homepage": "https://github.com/schalkneethling/jev-lint#readme",
+  "bugs": "https://github.com/schalkneethling/jev-lint/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/schalkneethling/jev-lint.git"
   },
+  "license": "MIT",
+  "author": "Schalk Neethling",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "semantic-lint": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "lint": "varlock run -- node src/cli.ts",
     "lint:fixtures": "varlock run -- node src/cli.ts fixtures/html",
@@ -18,26 +46,38 @@
     "panel:draw": "node scripts/panel/draw.ts",
     "panel:score": "node scripts/panel/score.ts",
     "panel:recall": "node scripts/panel/mined-recall.ts",
-    "panel:gold": "node scripts/panel/gold.ts"
+    "panel:gold": "node scripts/panel/gold.ts",
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts"
   },
-  "license": "MIT",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=24"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@typesafe-ai/sdk": "^0.7.0",
-    "@varlock/1password-plugin": "^2.0.4",
     "parse5": "^8.0.1",
-    "playwright": "^1.63.0",
     "tree-sitter-javascript": "^0.25.0",
     "tree-sitter-typescript": "^0.23.2",
-    "varlock": "^1.20.0",
     "web-tree-sitter": "^0.27.0"
+  },
+  "peerDependencies": {
+    "playwright": "^1.63.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@types/node": "^26.6.2",
-    "typescript": "^7.0.2"
+    "@varlock/1password-plugin": "^2.0.4",
+    "playwright": "^1.63.0",
+    "typescript": "^7.0.2",
+    "varlock": "^1.20.0"
   }
 }

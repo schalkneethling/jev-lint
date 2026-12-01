@@ -10,7 +10,7 @@ const [path, ruleId] = process.argv.slice(2);
 const rules = htmlRules.filter((rule) => rule.id === ruleId);
 const files = [{ path: path!, source: readFileSync(path!, "utf8") }];
 const ask = createAsk();
-const cache = new AnswerCache(".jev-lint-cache");
+const cache = new AnswerCache(".semantic-lint-cache");
 
 const baseline = await run(files, { rules, ask, cache, isolation: "candidate" });
 const rows = [];

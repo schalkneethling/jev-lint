@@ -1,5 +1,5 @@
 import { choice } from "@typesafe-ai/sdk";
-import type { CodeDoc, CodeEmptyCatch } from "../../code/parse.ts";
+import type { CodeDoc, CodeEmptyCatch } from "../../code/doc.ts";
 import { defineCodeRule } from "../../engine/types.ts";
 import { limits } from "../limits.ts";
 import { clip, isTestFile } from "./shared.ts";
