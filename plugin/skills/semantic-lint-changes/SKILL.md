@@ -2,7 +2,7 @@
 name: semantic-lint-changes
 description: Checks that the words in changed JavaScript, TypeScript, JSX or HTML still say what the code does, a function or boolean name, a comment, a doc block, a test title, an error message, by running semantic-lint on the changed lines and settling each finding by reading the file. Use after editing source code and before saying the work is done, when asked to run semantic-lint or to check comments, docs or test titles against the code, and when handed semantic-lint findings to settle.
 license: MIT
-compatibility: Requires the semantic-lint command on the PATH (https://github.com/schalkneethling/jev-lint, Node 24 or later), git, and network access to the decision models semantic-lint asks.
+compatibility: Requires the semantic-lint command on the PATH (https://github.com/schalkneethling/semantic-lint, Node 24 or later), git, and network access to the decision models semantic-lint asks.
 ---
 
 # Settle semantic-lint findings on changed code

@@ -4,8 +4,8 @@
   "author": {
     "name": "Schalk Neethling"
   },
-  "homepage": "https://github.com/schalkneethling/jev-lint",
-  "repository": "https://github.com/schalkneethling/jev-lint",
+  "homepage": "https://github.com/schalkneethling/semantic-lint",
+  "repository": "https://github.com/schalkneethling/semantic-lint",
   "license": "MIT",
   "keywords": ["lint", "code-review", "semantic", "comments", "tests"],
   "hooks": "./claude-code/hooks.json"

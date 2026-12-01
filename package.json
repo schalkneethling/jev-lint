@@ -14,11 +14,11 @@
     "html",
     "typescript"
   ],
-  "homepage": "https://github.com/schalkneethling/jev-lint#readme",
-  "bugs": "https://github.com/schalkneethling/jev-lint/issues",
+  "homepage": "https://github.com/schalkneethling/semantic-lint#readme",
+  "bugs": "https://github.com/schalkneethling/semantic-lint/issues",
   "repository": {
     "type": "git",
-    "url": "https://github.com/schalkneethling/jev-lint.git"
+    "url": "https://github.com/schalkneethling/semantic-lint.git"
   },
   "license": "MIT",
   "author": "Schalk Neethling",
