@@ -1,19 +1,22 @@
 #!/usr/bin/env node
-import { existsSync, globSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, globSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { matchesGlob as globMatches } from "node:path";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { readAxeReport, type AxeResult } from "./axe/report.ts";
-import { configureRules, loadConfig, widen } from "./config.ts";
+import { configFileOf, configureRules, loadConfig, widen } from "./config.ts";
 import { readBaseline, rootOf, writeBaseline } from "./engine/baseline.ts";
 import { AnswerCache, JsonStore } from "./engine/cache.ts";
 import { changedSince, type LineRanges } from "./engine/changed.ts";
 import { createClaudeReader } from "./engine/claude.ts";
 import type { Ask } from "./engine/client.ts";
-import { DEFAULT_PROVIDER, providers } from "./engine/provider.ts";
+import { combine, costOf, totalOf, type ProviderRun } from "./engine/combine.ts";
+import { parseLog, recordOutcomes, summarise, summaryText } from "./engine/outcomes.ts";
+import { DEFAULT_PROVIDER, providers, type Provider } from "./engine/provider.ts";
 import { run, type SourceFile } from "./engine/run.ts";
 import type { Isolation } from "./engine/types.ts";
-import { verify, type VerifyResult } from "./engine/verify.ts";
+import { INSTRUCTIONS, verify, type VerifyResult } from "./engine/verify.ts";
+import { debugReport } from "./report/debug.ts";
 import { github } from "./report/github.ts";
 import { html } from "./report/html.ts";
 import { json } from "./report/json.ts";
@@ -45,6 +48,8 @@ const NOT_SOURCE = new Set([
 ]);
 const GENERATED = /\.(min|bundle)\.[cm]?js$|\.d\.[cm]?ts$/;
 
+const started = performance.now();
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -63,11 +68,56 @@ const { values, positionals } = parseArgs({
     "min-probability": { type: "string" },
     baseline: { type: "string" },
     "write-baseline": { type: "string" },
-    provider: { type: "string", default: DEFAULT_PROVIDER.id },
+    provider: { type: "string" },
     verify: { type: "boolean", default: false },
     "verify-model": { type: "string" },
+    debug: { type: "boolean", default: false },
+    instructions: { type: "boolean", default: false },
+    "record-outcomes": { type: "string" },
+    report: { type: "string" },
+    outcomes: { type: "boolean", default: false },
+    "outcomes-log": { type: "string", default: "jev-lint-outcomes.jsonl" },
   },
 });
+
+// What a reader is told to do with each finding: the text `--verify` sends, for an agent that settles the
+// findings itself. Printed from here so that there is one copy of it, wherever jev-lint is installed.
+if (values.instructions) {
+  console.log(INSTRUCTIONS);
+  process.exit(0);
+}
+
+// The outcome log (`engine/outcomes.ts`): what became of each finding once somebody read the file.
+if (values["record-outcomes"] || values.outcomes) {
+  const logFile = values["outcomes-log"];
+  const { log, unreadable } = parseLog(existsSync(logFile) ? readFileSync(logFile, "utf8") : "");
+  if (unreadable > 0) console.error(`${unreadable} line${unreadable === 1 ? "" : "s"} of ${logFile} could not be read and ${unreadable === 1 ? "was" : "were"} left out.`);
+
+  if (values["record-outcomes"]) {
+    if (!values.report) {
+      console.error("--record-outcomes needs --report <file>: the JSON report whose findings were settled.");
+      process.exit(2);
+    }
+    const read = (file: string): unknown => {
+      try {
+        return JSON.parse(readFileSync(file, "utf8"));
+      } catch (error) {
+        console.error(`Cannot read ${file} as JSON: ${error instanceof Error ? error.message : String(error)}`);
+        process.exit(2);
+      }
+    };
+    const { records, unchanged, problems } = recordOutcomes(read(values.report), read(values["record-outcomes"]), log, new Date().toISOString());
+    if (problems.length > 0) {
+      console.error(`Nothing was recorded. ${values["record-outcomes"]} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}:\n${problems.map((problem) => `  ${problem}`).join("\n")}`);
+      process.exit(2);
+    }
+    if (records.length > 0) appendFileSync(logFile, records.map((record) => `${JSON.stringify(record)}\n`).join(""));
+    console.error(`Recorded ${records.length} outcome${records.length === 1 ? "" : "s"} in ${logFile}${unchanged > 0 ? `; ${unchanged} already there, unchanged` : ""}.`);
+    log.push(...records);
+  }
+  if (values.outcomes) console.log(values.format === "json" ? JSON.stringify(summarise(log), null, 2) : summaryText(summarise(log), logFile));
+  process.exit(0);
+}
 
 if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.isolation as Isolation)) {
   console.error(
@@ -88,7 +138,17 @@ if ((positionals.length === 0 && !values.axe) || !ISOLATIONS.includes(values.iso
       "  --min-probability <p>  also report, for review, everything at this probability or above: a longer list for a second reader to confirm",
       "  --verify             have a second reader open each reported file and keep only the findings it confirms; runs Claude Code (`claude`), which must be installed and signed in",
       "  --verify-model <name>  the same, with the reader you name: sonnet (what --verify uses) or haiku, which scored as well for far less",
-      "  --provider <name>    the decision model that answers the rules' questions: jev (default) or snap, SubQ's Snap",
+      "  --provider <names>   the decision model that answers the rules' questions: jev (default) or snap, SubQ's Snap.",
+      "                       Name several, separated by commas (jev,snap), to ask each and report which of them made each finding.",
+      "                       Without it, `providers` in the config file decides",
+      "  --instructions       print what a reader is told to do with each finding (what --verify sends), then exit",
+      "",
+      "       jev-lint --record-outcomes <outcomes.json> --report <report.json>   record what a reader decided about a report's findings",
+      "       jev-lint --outcomes                  how the recorded findings turned out, per set of models and per rule (--format json for JSON)",
+      "",
+      "  --outcomes-log <file>  the log both of those use; by default jev-lint-outcomes.jsonl in the working directory",
+      "  --debug              add how the run was set up, what each model did and how long it took, and what came close to being",
+      "                       reported: the `debug` field of a json report, and standard error for any other format",
       "  --config <file>      config file; by default jev-lint.config.ts (or .mts, .mjs, .js) in the first directory given",
       "  --no-cache           ask Jev again even for unchanged input",
       "  --cache-only         never call Jev; classify only what the cache can answer (needs no API key)",
@@ -110,14 +170,6 @@ if (values["no-cache"] && values["cache-only"]) {
   process.exit(2);
 }
 
-const provider = providers.find(({ id }) => id === values.provider);
-if (!provider) {
-  console.error(`Unknown provider "${values.provider}". Known providers: ${providers.map(({ id }) => id).join(", ")}`);
-  process.exit(2);
-}
-// Each threshold is a probability from Jev that an independent panel was scored against. Another model's 0.8 is not that.
-if (!provider.thresholdsTuned) console.error(`The rules' thresholds were set against Jev. No panel has scored ${provider.model}, so read its findings as unmeasured.`);
-
 const isUrl = (value: string) => /^https?:\/\//.test(value);
 const axeByUrl = values.axe ? readAxeReport(values.axe) : new Map<string, AxeResult[]>();
 const targets = positionals.length > 0 ? positionals : [...axeByUrl.keys()];
@@ -133,6 +185,21 @@ const isDirectory = (target: string) => !isUrl(target) && statSync(target).isDir
 const projectDir = targets.find(isDirectory) ?? ".";
 const config = await loadConfig(projectDir, values.config);
 const ignored = (path: string) => (config.ignore ?? []).some((pattern) => globMatches(relative(projectDir, path), pattern));
+
+// Several models are named the way a suppression directive names several rules: separated by commas.
+// The command line decides, then the project's config, then Jev alone.
+const named = [...new Set(values.provider?.split(",").map((name) => name.trim()) ?? config.providers ?? [DEFAULT_PROVIDER.id])];
+const unknown = named.filter((name) => !providers.some(({ id }) => id === name));
+if (unknown.length > 0) {
+  console.error(`Unknown provider "${unknown.join('", "')}". Known providers: ${providers.map(({ id }) => id).join(", ")}`);
+  process.exit(2);
+}
+// Asked in the order named: a finding several models report takes its message and severity from the first.
+const asked: Provider[] = named.map((name) => providers.find(({ id }) => id === name)!);
+// Each threshold is a probability from Jev that an independent panel was scored against. Another model's 0.8 is not that.
+for (const provider of asked) {
+  if (!provider.thresholdsTuned) console.error(`The rules' thresholds were set against Jev. No panel has scored ${provider.model}, so read its findings as unmeasured.`);
+}
 
 const paths = targets.flatMap((target) =>
   !isDirectory(target)
@@ -150,7 +217,16 @@ if (values.changed || values.since) {
   const byRoot = new Map<string, Map<string, LineRanges>>();
   for (const path of paths.filter((path) => !isUrl(path))) {
     const root = targets.find((target) => isDirectory(target) && resolve(path).startsWith(`${resolve(target)}/`)) ?? dirname(path);
-    if (!byRoot.has(root)) byRoot.set(root, changedSince(values.since ?? "HEAD", root));
+    if (!byRoot.has(root)) {
+      try {
+        byRoot.set(root, changedSince(values.since ?? "HEAD", root));
+      } catch (error) {
+        // Not a git checkout, a checkout with no commit yet, or a ref git does not know.
+        const said = (error as { stderr?: unknown }).stderr;
+        console.error(`Cannot read what changed in ${root} since ${values.since ?? "HEAD"}: ${String(said || (error instanceof Error ? error.message : error)).trim()}`);
+        process.exit(2);
+      }
+    }
     const ranges = byRoot.get(root)!.get(resolve(path));
     if (ranges) changed.set(path, ranges);
   }
@@ -190,35 +266,50 @@ if (values.rule && rules.length !== values.rule.length) {
 }
 // Built before the run so that a missing API key is one plain line, not a stack trace from inside it.
 // Without credentials the client cannot even be built, and cache-only mode never uses it.
-let ask: Ask = async () => Promise.reject(new Error("cache-only"));
-if (!values["cache-only"]) {
+const asks = asked.map((provider): Ask => {
+  if (values["cache-only"]) return async () => Promise.reject(new Error("cache-only"));
   try {
-    ask = provider.createAsk();
+    return provider.createAsk();
   } catch (error) {
     console.error(`Cannot reach ${provider.model}: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(2);
   }
-}
-const { findings, classifications, reported, stats } = await run(files, {
-  rules,
-  ask,
-  model: provider.model,
-  cacheOnly: values["cache-only"],
-  isolation: values.isolation as Isolation,
-  cache: values["no-cache"] ? undefined : new AnswerCache(".jev-lint-cache"),
-  ...(changed && { changed }),
-  ...(config.conventions && { conventions: config.conventions }),
-  ...(values.baseline && { baseline: { known: readBaseline(values.baseline), root: rootOf(values.baseline) } }),
-  root: projectDir,
 });
+const cache = values["no-cache"] ? undefined : new AnswerCache(".jev-lint-cache");
+const baseline = values.baseline ? { known: readBaseline(values.baseline), root: rootOf(values.baseline) } : undefined;
+// Each model is one run over the same files and rules, all asked at the same time. Answers are cached per
+// model, so the runs share a cache directory without reading each other's.
+const runs: ProviderRun[] = await Promise.all(
+  asked.map(async (provider, i) => {
+    const begun = performance.now();
+    const result = await run(files, {
+      rules,
+      ask: asks[i]!,
+      model: provider.model,
+      cacheOnly: values["cache-only"],
+      isolation: values.isolation as Isolation,
+      ...(cache && { cache }),
+      ...(changed && { changed }),
+      ...(config.conventions && { conventions: config.conventions }),
+      ...(baseline && { baseline }),
+      root: projectDir,
+    });
+    return { provider, result, elapsedMs: performance.now() - begun };
+  }),
+);
+const findings = combine(runs, projectDir);
+const stats = totalOf(runs);
+const costUsd = runs.reduce((sum, each) => sum + costOf(each), 0);
 
 if (values["write-baseline"]) {
-  const count = writeBaseline(values["write-baseline"], reported, rootOf(values["write-baseline"]));
+  // What any model reports today is known: a baseline that held one model's findings would report the other's as new.
+  const count = writeBaseline(values["write-baseline"], runs.flatMap(({ result }) => result.reported), rootOf(values["write-baseline"]));
   console.error(`Wrote ${count} findings to ${values["write-baseline"]}. Pass --baseline ${values["write-baseline"]} to be told only about new ones.`);
   process.exit(0);
 }
 
 let verification: VerifyResult | undefined;
+let verifyMs = 0;
 // Naming the reader's model asks for the reader, so `--verify-model haiku` needs no `--verify` beside it.
 if ((values.verify || values["verify-model"] !== undefined) && findings.length > 0) {
   const model = values["verify-model"] ?? "sonnet";
@@ -226,27 +317,53 @@ if ((values.verify || values["verify-model"] !== undefined) && findings.length >
   const cwd = resolve(projectDir);
   const outside = new Set(findings.map((f) => dirname(resolve(f.file))).filter((dir) => relative(cwd, dir).startsWith("..")));
   console.error(`Asking a second reader (${model}) to confirm ${findings.length} findings by opening the files. This can take a few minutes.`);
+  const begun = performance.now();
   verification = await verify(findings, {
     read: createClaudeReader({ model, cwd, dirs: [...outside] }),
     model,
     sources: new Map(files.filter((file) => !isUrl(file.path)).map((file) => [file.path, file.source])),
     ...(!values["no-cache"] && { cache: new JsonStore(".jev-lint-cache/verdicts") }),
   });
+  verifyMs = performance.now() - begun;
   for (const failure of verification.stats.failures) console.error(`The second reader failed on a batch: ${failure}`);
 }
 const shown = verification?.findings ?? findings;
 
+// Every model is asked about the same candidates, so the first model's count is each rule's count.
 const classified = new Map<string, number>();
-for (const j of classifications) classified.set(j.ruleId, (classified.get(j.ruleId) ?? 0) + 1);
+for (const j of runs[0]!.result.classifications) classified.set(j.ruleId, (classified.get(j.ruleId) ?? 0) + 1);
 
+const debug = values.debug
+  ? debugReport(runs, shown, {
+      run: {
+        targets,
+        config: configFileOf(projectDir, values.config) ?? null,
+        files: { found: paths.length, read: files.length },
+        rules: rules.map((rule) => rule.id),
+        isolation: values.isolation,
+        changed: values.since ? `since ${values.since}` : values.changed ? "uncommitted" : null,
+        cacheOnly: values["cache-only"],
+        cache: !values["no-cache"],
+        minProbability: floor ?? null,
+        baseline: values.baseline ?? null,
+      },
+      root: projectDir,
+      ...(verification && { verification: { ...verification.stats, elapsedMs: Math.round(verifyMs) } }),
+      elapsedMs: performance.now() - started,
+    })
+  : undefined;
+
+const models = asked.map(({ id, model }) => ({ id, model }));
 const report =
   values.format === "json"
-    ? json(shown, stats, verification)
+    ? json(shown, stats, { models, ...(verification && { verification }), ...(debug && { debug }) })
     : values.format === "github"
       ? github(shown)
     : values.format === "html" || values.format === "html-fragment"
-      ? html(shown, stats, { targets, classified, withAxe: values.axe !== undefined, standalone: values.format === "html", usdPerMillionTokens: provider.usdPerMillionInputTokens })
-      : stylish(shown, stats, { evidence: values.evidence, usdPerMillionTokens: provider.usdPerMillionInputTokens, provider: provider.id, ...(verification && { verification: verification.stats }) });
+      ? html(shown, stats, { targets, classified, withAxe: values.axe !== undefined, standalone: values.format === "html", costUsd, provider: asked[0]!.id })
+      : stylish(shown, stats, { evidence: values.evidence, costUsd, provider: asked[0]!.id, ...(verification && { verification: verification.stats }) });
+// A json report carries the debug details itself. Any other format is for reading, so they go beside it.
+if (debug && values.format !== "json") console.error(JSON.stringify({ debug }, null, 2));
 
 if (values.output) {
   writeFileSync(values.output, report);

@@ -11,6 +11,7 @@ import { json } from "../src/report/json.ts";
 import { stylish } from "../src/report/stylish.ts";
 
 const finding = (file: string, line: number, message = `claim on line ${line}`): Finding => ({
+  id: `${file}:${line}`,
   ruleId: "doc-matches-function",
   file,
   loc: { line, col: 1 },
@@ -137,9 +138,9 @@ test("the reports say what the second reader confirmed and what it rejected", as
   const { findings, rejected, stats } = await verify([finding("src/a.ts", 1), finding("src/a.ts", 2)], { read, model: "sonnet", sources: SOURCES });
   const runStats = { requests: 0, questions: 0, cacheHits: 0, inputTokens: 0, unanswered: 0, suppressed: 0, unchanged: 0, baselined: 0 };
 
-  const report = JSON.parse(json(findings, runStats, { stats, rejected }));
+  const report = JSON.parse(json(findings, runStats, { verification: { stats, rejected } }));
   assert.deepEqual(report.elements[0].findings[0].confirmed, { by: "sonnet", reason: "The body returns null." });
-  assert.deepEqual(report.rejected, [{ file: "src/a.ts", line: 2, column: 1, rule: "doc-matches-function", message: "claim on line 2", reason: "A sibling test covers it." }]);
+  assert.deepEqual(report.rejected, [{ id: "src/a.ts:2", file: "src/a.ts", line: 2, column: 1, rule: "doc-matches-function", message: "claim on line 2", reason: "A sibling test covers it." }]);
   assert.equal(report.verification.rejected, 1);
 
   const text = stylish(findings, runStats, { evidence: false, verification: stats });

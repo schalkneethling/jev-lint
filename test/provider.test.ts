@@ -6,7 +6,7 @@ import { AnswerCache } from "../src/engine/cache.ts";
 import { providers } from "../src/engine/provider.ts";
 import { createSnapAsk, SNAP_MODEL } from "../src/engine/subq.ts";
 import { defineCodeRule } from "../src/engine/types.ts";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -82,4 +82,14 @@ test("each provider names a distinct model, and only Jev's is the one the thresh
     ["jev", "jev-1.14.0", true],
     ["snap", "subq-snap-1.2", false],
   ]);
+});
+
+test("a cache that is only read makes no directory; the first write makes it", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "jev-lint-cache-")), "answers");
+  const cache = new AnswerCache(dir);
+  assert.equal(cache.get("absent"), undefined);
+  assert.equal(existsSync(dir), false);
+
+  cache.set("key", { type: "noul", noul: 0.5 } as never);
+  assert.deepEqual(cache.get("key"), { type: "noul", noul: 0.5 });
 });

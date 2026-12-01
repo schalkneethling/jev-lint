@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/claude-code/on-stop.mjs"],
+            "timeout": 150
+          }
+        ]
+      }
+    ]
+  }
+}

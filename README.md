@@ -95,6 +95,16 @@ pnpm lint path/to/project --verify             # keep only what a second reader 
 pnpm lint path/to/project --verify-model haiku # the same with Haiku as the reader, for about a twentieth of the cost
 pnpm lint path/to/project --baseline jev-lint-baseline.json   # only findings the baseline does not record
 pnpm lint path/to/project --provider snap                     # ask SubQ's Snap instead of Jev
+pnpm lint path/to/project --provider jev,snap                 # ask both, and say which of them made each finding
+pnpm lint path/to/project --format json --debug               # add how the run went: per model, timings, near misses
+```
+
+Three commands ask no model, so they need no API key and run without Varlock:
+
+```sh
+node src/cli.ts --instructions                                            # print what a reader is told to do with each finding
+node src/cli.ts --record-outcomes outcomes.json --report report.json      # record what a reader decided about a report's findings
+node src/cli.ts --outcomes                                                # how the recorded findings turned out
 ```
 
 Exit code 1 when any finding is an error.
@@ -189,12 +199,160 @@ a run on another model says so, and its findings are unmeasured until a panel sc
 
 To add a model, write a function of type `Ask` and add an entry to `providers`.
 
+### Asking more than one model
+
+Name several providers, separated by commas, and each is asked every question at the same time:
+
+```sh
+pnpm lint path/to/project --provider jev,snap
+```
+
+A project can make that its default with `providers: ["jev", "snap"]` in its config file; `--provider` on
+the command line replaces it. Every model is one run over the same files and rules, and
+`src/engine/combine.ts` joins the runs, for any number of models:
+
+```
+files ──► run with Jev  ──► findings ─┐
+     └──► run with Snap ──► findings ─┴─► combine ──► one list; each finding says who reported it
+                                                       and what every model scored it
+```
+
+A finding two models make appears once, with the message and severity of the first model named. In the
+terminal it reads `jev p=0.75 (not reported), snap p=0.98`; in the JSON report it carries `reported_by`
+and `models`, and the findings more models reported come first. A finding that code decided without a
+model lists no models, because every run holds it and that is not agreement.
+
+Why ask two: on the two labelled corpora, at Jev's thresholds, what both models reported was right more
+than twice as often as what only Jev reported ([findings §35](docs/findings.md)).
+
+| Reported by | Reports | With a panel label | Right | Kept by a Haiku reader | Of those with a label, right |
+| --- | --- | --- | --- | --- | --- |
+| Jev and Snap | 63 | 59 | 33 (56%) | 38 | 31 of 35 (89%) |
+| Jev only | 117 | 101 | 24 (24%) | 27 | 20 of 27 (74%) |
+| Snap only | 31 | 2 | 1 | 8 | none labelled |
+
+Agreement orders a list and does not settle a finding: 44% of what both models reported was still wrong
+before a reader opened the file. The labels for the Snap-only reports of §34 were not kept with the
+corpora, so that row cannot be scored again. Every caution of the section above applies here too.
+
+### What a run did: `--debug`
+
+`--debug` adds the details needed to compare one run with another, or for a coding agent to report back
+from. In a JSON report they are the `debug` field; with any other format they go to standard error.
+
+| Field | What it holds |
+| --- | --- |
+| `run` | The targets, the config file read, files found and read, the rules that ran, and the flags in effect. |
+| `providers` | Per model: milliseconds taken, cost, requests, questions and cache hits, and per rule how many candidates it classified and reported. |
+| `agreement` | Findings per set of models that reported them, such as `{ "jev+snap": 3, "jev": 5 }`. Only when several were asked. |
+| `nearMisses` | The candidates no model reported, highest probability first: the total, and the first 25 with each model's probability. |
+| `verification` | The second reader's counts and time, when `--verify` was given. |
+| `elapsedMs` | The whole run. |
+
 ### Changed lines only
 
 `--changed` and `--since <ref>` classify only the candidates whose lines overlap a change. A candidate's
 lines are everything its words come from: a comment and the code it heads, a whole function, a whole test.
 So a comment is classified again when the code under it changes, which is exactly when it goes stale.
 Unchanged files are not read, and untracked files count as changed in full.
+
+### In a coding agent's loop
+
+A finding needs a reader that opens the file, and a coding agent that has just edited the file is one.
+[plugin/](plugin) packages that as an [Agent Plugin](https://agent-plugins.org/), a format whose listed
+clients include Cursor, VS Code, GitHub Copilot, Codex and Kiro, and the same directory loads in Claude
+Code.
+
+```
+plugin/
+├── plugin.json                         the Agent Plugins manifest
+├── skills/jev-lint-changes/SKILL.md    what the agent does: run, settle each finding, report
+├── .claude-plugin/plugin.json          Claude Code's manifest, which names the hook below
+└── claude-code/
+    ├── hooks.json                      a Stop hook
+    └── on-stop.mjs                     lints the changed lines when Claude finishes a turn
+```
+
+The skill is the portable part. It has the agent run `jev-lint . --changed --format json --debug`, settle
+every finding by reading the file (`jev-lint --instructions` prints how), give each one of four outcomes
+(fixed, suppressed with a reason, rejected, left for you), end with a table of findings and the run's
+debug details, and record each outcome in a log, so that runs on a real project add up
+([What became of each finding](#what-became-of-each-finding)).
+
+The Agent Plugins format carries skills and MCP servers and nothing else, so the hook exists for Claude
+Code only. When Claude finishes a turn it lints the uncommitted changes and hands Claude the findings it
+has not shown in that session. It runs only in a project that has a jev-lint config file, and exits
+quietly when anything is missing, so enabling the plugin does nothing in your other projects.
+
+To try it:
+
+```sh
+pnpm link --global                     # in this checkout: puts the `jev-lint` command on your PATH
+```
+
+```sh
+echo 'export default { providers: ["jev", "snap"] };' > jev-lint.config.mjs   # in the project: opt in, and ask both models
+```
+
+```sh
+claude --plugin-dir path/to/jev-lint/plugin    # Claude Code; another client loads the same directory its own way
+```
+
+The `jev-lint` command ([bin/jev-lint.ts](bin/jev-lint.ts)) starts Varlock pointed at this checkout, so the
+API keys resolve from 1Password whichever project it runs in. Answers are cached in `.jev-lint-cache/`
+under the directory it runs from, which the project should ignore in git.
+
+### What became of each finding
+
+A report says what was flagged. Whether a finding was worth raising is only known once somebody has read
+the file, and the outcome log keeps that:
+
+```
+report.json ─┐
+             ├─► jev-lint --record-outcomes ─► jev-lint-outcomes.jsonl ─► jev-lint --outcomes
+outcomes.json┘   (checks every finding has an outcome)   (one line per finding)   (the summary)
+```
+
+The reader, a coding agent following the plugin's skill or a person, writes an outcomes file:
+
+```json
+{
+  "by": "Fable 5.2 in Claude Code",
+  "outcomes": [
+    { "id": "0557839f", "outcome": "fixed", "reason": "The doc said out-of-stock items are included; listItems filters on inStock." }
+  ]
+}
+```
+
+| Outcome | Meaning | Counted as worth raising |
+| --- | --- | --- |
+| `fixed` | True and worth raising: the words or the code were changed. | yes |
+| `left` | True and worth raising: left for a person to decide. | yes |
+| `suppressed` | True, and deliberately so: switched off in the source with a reason. | no |
+| `rejected` | Not true of the code, or true and not worth raising. | no |
+
+`--record-outcomes` joins that file with the report it is about and appends one line per finding to
+`jev-lint-outcomes.jsonl` in the working directory (`--outcomes-log <file>` names another). Each line holds
+the finding, who reported it, every model's probability, the outcome and the reason. Nothing is recorded
+unless every finding in the report has an outcome, in the file or already in the log, so a reader cannot
+leave the awkward ones out. A finding keeps its `id` from run to run, so recording it again with the same
+outcome adds nothing, and a different outcome replaces the earlier one in the summary.
+
+`--outcomes` prints the summary, by who reported a finding, by rule and by who settled it
+(`--format json` for the same as JSON):
+
+```
+18 findings settled in jev-lint-outcomes.jsonl, each counted at its latest outcome. Worth raising: 9 of 18 (50%).
+
+reported by                fixed  left  suppressed  rejected  worth raising
+jev and snap                   4     3           3         3  7 of 13 (54%)
+code, with no model asked      1     0           1         1   1 of 3 (33%)
+snap only                      0     1           0         1   1 of 2 (50%)
+```
+
+Those numbers are made up, to show the shape. The log's outcomes are one reader's, and an agent may
+defend code it has just written, so read them beside an independent reader's (`--verify`) before
+changing a rule on them.
 
 ### Switching a finding off
 
@@ -230,7 +388,7 @@ the project. `--write-baseline` records a full run and refuses `--changed`, `--s
 ### Config file
 
 `jev-lint.config.ts` (or `.mts`, `.mjs`, `.js`) in the directory being linted, or `--config <file>`.
-Everything in it is optional. [examples/demo](examples/demo) has one that uses all four fields.
+Everything in it is optional. [examples/demo](examples/demo) has one that uses four of its five fields.
 
 ```ts
 // `defineConfig` only adds type checking. Import it by path from this checkout, or export a plain object.
@@ -242,6 +400,9 @@ export default defineConfig({
 
   // Conventions of this codebase, given to Jev as facts by the rules that can use them.
   conventions: ["get* functions may cache their result on the object they are given."],
+
+  // The decision models to ask. Without this, and without `--provider`, Jev alone is asked.
+  providers: ["jev", "snap"],
 
   // Built-in rules: "off", "on" for an opt-in rule, or thresholds of your own.
   rules: {

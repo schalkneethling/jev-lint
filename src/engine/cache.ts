@@ -5,13 +5,17 @@ import type { EntryType, Question, ResultFor } from "@typesafe-ai/sdk";
 
 type Answer = ResultFor<Question>;
 
-/** One JSON file per key in a directory. A missing or unreadable file is a miss, never an error. */
+/**
+ * One JSON file per key in a directory. A missing or unreadable file is a miss, never an error. The
+ * directory is made by the first write, so a run that only reads (`--cache-only`) leaves nothing behind in
+ * a project that has never been linted.
+ */
 export class JsonStore<T> {
   readonly #dir: string;
+  #made = false;
 
   constructor(dir: string) {
     this.#dir = dir;
-    mkdirSync(dir, { recursive: true });
   }
 
   static hash(parts: unknown): string {
@@ -27,6 +31,8 @@ export class JsonStore<T> {
   }
 
   set(key: string, value: T): void {
+    if (!this.#made) mkdirSync(this.#dir, { recursive: true });
+    this.#made = true;
     writeFileSync(join(this.#dir, `${key}.json`), JSON.stringify(value));
   }
 }

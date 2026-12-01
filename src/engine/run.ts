@@ -108,12 +108,24 @@ function comparedOf(rule: AnyRule | undefined, candidate: Candidate): Finding["c
   return undefined;
 }
 
-function toFinding(j: Classification, severity: Finding["severity"], { source, axe }: SourceFile, rule?: AnyRule): Finding {
+/** What a model answered, per question, in the form a report shows it. */
+export function measurementsOf(answers: Classification["answers"]): Finding["measurements"] {
+  return Object.fromEntries(Object.entries(answers).map(([name, answer]) => [name, measurementOf(answer)]));
+}
+
+/**
+ * A finding's `id`, and the same for a classification that became none. A baseline in the linted directory
+ * records a finding under this value.
+ */
+export const idOf = (j: Pick<Classification, "ruleId" | "file" | "candidate">, root: string | undefined): string => fingerprintOf(j, resolve(root ?? "."));
+
+function toFinding(j: Classification, severity: Finding["severity"], { source, axe }: SourceFile, root: string | undefined, rule?: AnyRule): Finding {
   const compared = comparedOf(rule, j.candidate);
   const { span } = j.candidate.loc;
   const quoted = span && source.slice(span.start, span.end).replace(/ data-jev-(axe|not-visible)="[^"]*"/g, "").replace(/\s+/g, " ");
   const onElement = axe && (j.candidate.loc.axe ?? []).map((index) => axe[index]!);
   return {
+    id: idOf(j, root),
     ruleId: j.ruleId,
     file: j.file,
     loc: j.candidate.loc,
@@ -125,7 +137,7 @@ function toFinding(j: Classification, severity: Finding["severity"], { source, a
     ...(quoted && { snippet: quoted.length > SNIPPET_LIMIT ? `${quoted.slice(0, SNIPPET_LIMIT)}…` : quoted }),
     ...(compared && { compared }),
     checked: j.candidate.data,
-    measurements: Object.fromEntries(Object.entries(j.answers).map(([name, answer]) => [name, measurementOf(answer)])),
+    measurements: measurementsOf(j.answers),
     facts: { ...j.candidate.meta, ...(j.candidate.loc.widget && { "third-party widget": j.candidate.loc.widget }) },
     ...(onElement && {
       axe: onElement.map(({ rule, outcome, help }) => ({ rule, outcome, help, checksSameThing: (FORM_CHECKS[j.ruleId] ?? []).includes(rule) })),
@@ -287,7 +299,7 @@ export async function run(files: SourceFile[], options: RunOptions): Promise<Run
   });
   const fresh = baseline ? reported.filter((j) => !baseline.known.has(fingerprintOf(j, baseline.root))) : reported;
   stats.baselined = reported.length - fresh.length;
-  const findings: Finding[] = mergePatterns(fresh.map((j) => toFinding(j, j.severity!, sources.get(j.file)!, rules.find((rule) => rule.id === j.ruleId))))
+  const findings: Finding[] = mergePatterns(fresh.map((j) => toFinding(j, j.severity!, sources.get(j.file)!, root, rules.find((rule) => rule.id === j.ruleId))))
     .sort((a, b) => a.file.localeCompare(b.file) || a.loc.line - b.loc.line || a.loc.col - b.loc.col);
 
   return { classifications, reported, findings, stats };

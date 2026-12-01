@@ -1,4 +1,5 @@
-// A config file is optional. This one uses all four of its fields.
+// A config file is optional. This one uses four of its five fields; `providers`, which names the decision
+// models to ask, is left out so that the demo needs one API key.
 import { defineConfig } from "../../src/config.ts";
 
 export default defineConfig({

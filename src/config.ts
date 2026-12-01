@@ -63,6 +63,12 @@ export interface Config {
    * For example: "verify* helpers report through context.report and return nothing."
    */
   conventions?: string[];
+  /**
+   * The decision models to ask, by the names `--provider` takes, such as `["jev", "snap"]`. With more than
+   * one, each is asked every question and a finding says which of them reported it. `--provider` on the
+   * command line replaces this. Without either, Jev alone is asked.
+   */
+  providers?: string[];
   /** Your own rules: declarative (`CustomRule`) or full rules built with `defineCodeRule` / `defineRule`. */
   custom?: (CustomRule | AnyRule)[];
 }
@@ -112,9 +118,13 @@ export function fromCustomRule(rule: CustomRule): AnyRule {
 
 const CONFIG_FILES = ["jev-lint.config.ts", "jev-lint.config.mts", "jev-lint.config.mjs", "jev-lint.config.js"];
 
+/** The config file a run reads: the one named by `path`, or the first config file found in `dir`. */
+export const configFileOf = (dir: string, path?: string): string | undefined =>
+  path ? resolve(path) : CONFIG_FILES.map((name) => resolve(dir, name)).find((candidate) => existsSync(candidate));
+
 /** Loads the config named by `path`, or the first config file found in `dir`. No file means no config. */
 export async function loadConfig(dir: string, path?: string): Promise<Config> {
-  const file = path ? resolve(path) : CONFIG_FILES.map((name) => resolve(dir, name)).find((candidate) => existsSync(candidate));
+  const file = configFileOf(dir, path);
   if (!file) return {};
   if (!existsSync(file)) throw new Error(`Config file not found: ${file}`);
   const module = (await import(pathToFileURL(file).href)) as { default?: Config };

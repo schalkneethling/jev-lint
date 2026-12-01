@@ -41,8 +41,10 @@ export function readBaseline(file: string): Set<string> {
 
 /** Writes every reported classification as the new baseline, sorted so that the file diffs cleanly. */
 export function writeBaseline(file: string, reported: Classification[], root: string): number {
-  const findings = reported
-    .map((j) => ({ fingerprint: fingerprintOf(j, root), rule: j.ruleId, file: pathIn(root, j.file) }))
+  // One entry per fingerprint: two candidates with the same words in one file share one, and so does a
+  // candidate that more than one decision model reported.
+  const recorded = new Map(reported.map((j) => [fingerprintOf(j, root), { fingerprint: fingerprintOf(j, root), rule: j.ruleId, file: pathIn(root, j.file) }]));
+  const findings = [...recorded.values()]
     .sort((a, b) => a.file.localeCompare(b.file) || a.rule.localeCompare(b.rule) || a.fingerprint.localeCompare(b.fingerprint));
   const baseline: Baseline = { version: 1, findings };
   writeFileSync(file, `${JSON.stringify(baseline, null, 2)}\n`);
