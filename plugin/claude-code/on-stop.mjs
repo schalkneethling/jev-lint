@@ -45,7 +45,7 @@ const reportFile = join(dataDir, `report-${sessionId}.json`);
 const seenFile = join(dataDir, `seen-${sessionId}.json`);
 mkdirSync(dataDir, { recursive: true });
 
-// Windows has no process groups: there, only the command itself can be stopped.
+// Windows has no process groups, which are how a run and everything it started are stopped together.
 const GROUPS = process.platform !== "win32";
 // What `lint` returns for a run that is out of time and would not stop. Nothing is started beside it.
 const STUCK = Symbol("a run that would not stop");
@@ -56,10 +56,17 @@ const STUCK = Symbol("a run that would not stop");
  * asking models after its time is up, while the fallback run starts beside it.
  */
 async function stopTree(child) {
+  if (!GROUPS) {
+    // On Windows the command is asked to stop, and what it started can be neither stopped nor watched
+    // from here. So the run is never said to be gone, and nothing is started beside it. Stopping the
+    // whole tree there takes `taskkill`, and this hook has not been run on Windows.
+    child.kill();
+    return false;
+  }
   // The run was started as the leader of its own process group, which a negative id addresses whole.
   const signal = (name) => {
     try {
-      return GROUPS ? process.kill(-child.pid, name) : child.kill(name);
+      return process.kill(-child.pid, name);
     } catch {
       return false;
     }
@@ -67,8 +74,8 @@ async function stopTree(child) {
   // Signal 0 sends nothing, and fails once no process of the group is left.
   const gone = async () => {
     const deadline = Date.now() + GRACE_MS;
-    while (GROUPS && signal(0) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 100));
-    return !(GROUPS && signal(0));
+    while (signal(0) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 100));
+    return !signal(0);
   };
   signal("SIGTERM");
   if (await gone()) return true;
