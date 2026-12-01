@@ -227,12 +227,14 @@ than twice as often as what only Jev reported ([findings §35](docs/findings.md)
 
 | Reported by | Reports | With a panel label | Right | Kept by a Haiku reader | Of those with a label, right |
 | --- | --- | --- | --- | --- | --- |
-| Jev and Snap | 63 | 59 | 33 (56%) | 38 | 31 of 35 (89%) |
+| Jev and Snap | 60 | 56 | 32 (57%) | 37 | 30 of 34 (88%) |
 | Jev only | 117 | 101 | 24 (24%) | 27 | 20 of 27 (74%) |
 | Snap only | 31 | 2 | 1 | 8 | none labelled |
+| Code, with no model asked | 3 | 3 | 1 | 1 | 1 of 1 |
 
-Agreement orders a list and does not settle a finding: 44% of what both models reported was still wrong
-before a reader opened the file. The labels for the Snap-only reports of §34 were not kept with the
+Agreement orders a list and does not settle a finding: 43% of what both models reported was still wrong
+before a reader opened the file. The last row is what the parser decided on its own, which every model's
+run holds and which is therefore not agreement. The labels for the Snap-only reports of §34 were not kept with the
 corpora, so that row cannot be scored again. Every caution of the section above applies here too.
 
 ### What a run did: `--debug`

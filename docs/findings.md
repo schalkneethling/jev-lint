@@ -1631,14 +1631,15 @@ about 14 seconds.
 
 | Reported by | Reports | With a panel label | Right by the panel |
 | --- | --- | --- | --- |
-| Jev and Snap | 63 | 59 | 33 (56%) |
+| Jev and Snap | 60 | 56 | 32 (57%) |
 | Jev only | 117 | 101 | 24 (24%) |
 | Snap only | 31 | 2 | 1 |
-| Either | 211 | 162 | 58 (36%) |
+| Code, with no model asked | 3 | 3 | 1 |
+| All | 211 | 162 | 58 (36%) |
 
 **What both models report is right more than twice as often as what only Jev reports.** It is the first
 signal here that separates right reports from wrong ones before a reader opens the file: Jev's own
-probability did not (§32). It orders a list and settles nothing, because 26 of the 59 labelled reports that
+probability did not (§32). It orders a list and settles nothing, because 24 of the 56 labelled reports that
 both models made were still wrong.
 
 The Haiku reader's verdicts for every one of the 211 findings were in the verdict cache from §33 and §34,
@@ -1646,10 +1647,11 @@ so the second stage replayed without a model too:
 
 | Reported by | Reports | Kept by the reader | Kept, with a panel label | Right |
 | --- | --- | --- | --- | --- |
-| Jev and Snap | 63 | 38 (60%) | 35 | 31 (89%) |
+| Jev and Snap | 60 | 37 (62%) | 34 | 30 (88%) |
 | Jev only | 117 | 27 (23%) | 27 | 20 (74%) |
 | Snap only | 31 | 8 (26%) | 0 | not labelled |
-| Either | 211 | 73 | 62 | 51 (82%) |
+| Code, with no model asked | 3 | 1 | 1 | 1 |
+| All | 211 | 73 | 62 | 51 (82%) |
 
 The reader keeps what both models reported more than twice as often as the rest, and is right more often
 when it does.
@@ -1661,7 +1663,10 @@ Snap-only row cannot be scored again; §34 counted 12 of them right. The thresho
 are seen, and the reader's instructions were fitted to them (§33).
 
 A finding that code decides (`test-assertions-can-fail`, `boolean-name-holds-boolean`) is in every model's
-run without any model being asked, so it is counted apart and never as agreement.
+run without any model being asked, so it is counted apart and never as agreement. There are three here,
+all from `boolean-name-holds-boolean`. A first count of this section, made before they were set apart, put
+them with what both models reported: 63 reports, 33 of 59 right. That count is in the message of the
+commit that added this section.
 
 **Three faults found by running the plugin's hook against a scratch project**, all in `--changed`:
 every untracked file was read in full to count its lines, which fails on an untracked symlink to a
