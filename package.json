@@ -5,7 +5,7 @@
   "description": "Semantic linting for HTML and JS/TS with TypeSafe's Jev",
   "type": "module",
   "bin": {
-    "jev-lint": "src/cli.ts"
+    "jev-lint": "bin/jev-lint.ts"
   },
   "scripts": {
     "lint": "varlock run -- node src/cli.ts",

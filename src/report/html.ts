@@ -1,3 +1,4 @@
+import { reportersOf } from "../engine/combine.ts";
 import type { Finding, RunStats, Severity } from "../engine/types.ts";
 import { excerpt } from "./excerpt.ts";
 import { byElement } from "./group.ts";
@@ -15,19 +16,22 @@ function measurement(value: Finding["measurements"][string]): string {
   return typeof value === "number" ? value.toFixed(2) : `${esc(value.choice)} <span class="quiet">${value.probability.toFixed(2)}</span>`;
 }
 
-function evidence(f: Finding): string {
+function evidence(f: Finding, provider: string): string {
+  // Each model's answers under its own name: one model's when one was asked, every model's otherwise.
+  const measured = f.models ?? [{ provider, measurements: f.measurements }];
   const rows = [
-    ...Object.entries(f.measurements).map(([name, value]) => ["jev", name, measurement(value)]),
+    ...measured.flatMap((model) => Object.entries(model.measurements).map(([name, value]) => [model.provider, name, measurement(value)])),
     ...Object.entries(f.facts).filter(([, value]) => value !== "").map(([name, value]) => ["code", name, esc(value)]),
     ...(f.axe ?? []).filter((a) => a.checksSameThing).map((a) => ["axe", a.rule, `${a.outcome}: ${esc(a.help)}`]),
   ];
   return `<dl class="evidence">${rows
-    .map(([origin, name, value]) => `<div><dt><span class="origin origin-${origin}">${origin}</span>${esc(name!.replaceAll("_", " "))}</dt><dd>${value}</dd></div>`)
+    .map(([origin, name, value]) => `<div><dt><span class="origin origin-${origin === "code" || origin === "axe" ? origin : "jev"}">${esc(origin)}</span>${esc(name!.replaceAll("_", " "))}</dt><dd>${value}</dd></div>`)
     .join("")}</dl>`;
 }
 
-function finding(f: Finding): string {
+function finding(f: Finding, provider: string): string {
   const vbf = isValidButFalse(f);
+  const reporters = reportersOf(f);
   return `<li class="finding" data-severity="${f.severity}" data-rule="${esc(f.ruleId)}" data-vbf="${vbf}">
   <div class="finding-head">
     <span class="pill pill-${f.severity}">${f.severity}</span>
@@ -35,13 +39,14 @@ function finding(f: Finding): string {
     <span class="rule">${esc(f.ruleId)}</span>
     <span class="meter" role="img" aria-label="Violation probability ${f.p.toFixed(2)}"><span style="inline-size:${Math.round(f.p * 100)}%"></span></span>
     <span class="p">${f.p.toFixed(2)}</span>
+    ${f.models ? `<span class="rule">reported by ${esc(reporters.join(" and "))}</span>` : ""}
   </div>
   <p class="message">${esc(f.message)}</p>
   ${f.hint ? `<p class="hint">${esc(f.hint)}</p>` : ""}
   ${f.compared ? `<p class="compared">${esc(f.compared.label)}:</p><pre class="compared"><code>${esc(excerpt(f.compared.code).join("\n"))}</code></pre>` : ""}
   ${f.confirmed ? `<p class="confirmed">Confirmed by a second reader (${esc(f.confirmed.by)}): ${esc(f.confirmed.reason)}</p>` : ""}
   ${f.occurrences ? `<p class="places">At lines ${f.occurrences.map(({ loc }) => loc.line).join(", ")}</p>` : ""}
-  ${evidence(f)}
+  ${evidence(f, provider)}
 </li>`;
 }
 
@@ -159,15 +164,17 @@ export interface HtmlOptions {
   withAxe: boolean;
   /** A complete document. When false, only the page content, for hosts that supply their own shell. */
   standalone?: boolean;
-  /** Price of a million input tokens, for the cost line. Jev's when not given. */
-  usdPerMillionTokens?: number;
+  /** What the run's input tokens cost. Priced as Jev's when not given. */
+  costUsd?: number;
+  /** Names the model whose measurements a finding shows when one model was asked. Jev when not given. */
+  provider?: string;
 }
 
-export function html(findings: Finding[], stats: RunStats, { targets, classified, withAxe, standalone = true, usdPerMillionTokens = DEFAULT_PRICE }: HtmlOptions): string {
+export function html(findings: Finding[], stats: RunStats, { targets, classified, withAxe, standalone = true, costUsd, provider = "jev" }: HtmlOptions): string {
   const elements = byElement(findings);
   const count = (severity: Severity) => findings.filter((f) => f.severity === severity).length;
   const vbf = findings.filter(isValidButFalse).length;
-  const cost = (stats.inputTokens / 1_000_000) * usdPerMillionTokens;
+  const cost = costUsd ?? (stats.inputTokens / 1_000_000) * DEFAULT_PRICE;
   const subject = targets.length === 1 ? targets[0]! : /^https?:/.test(targets[0] ?? "") ? new URL(targets[0]!).hostname : `${targets.length} targets`;
   const reported = Map.groupBy(findings, (f) => f.ruleId);
   const byRule = [...classified].map(([rule, total]) => [rule, reported.get(rule) ?? [], total] as const).sort((a, b) => b[1].length - a[1].length || b[2] - a[2]);
@@ -218,7 +225,7 @@ ${[...Map.groupBy(elements, (e) => e.file)]
     .map(
       (element) => `<article class="element">
     <div class="where"><span class="loc">${element.loc.line}:${element.loc.col}</span>${element.snippet ? `<pre>${esc(element.snippet)}</pre>` : ""}</div>
-    <ul class="findings">${element.findings.map(finding).join("")}</ul>
+    <ul class="findings">${element.findings.map((f) => finding(f, provider)).join("")}</ul>
   </article>`,
     )
     .join("\n  ")}

@@ -108,12 +108,24 @@ function comparedOf(rule: AnyRule | undefined, candidate: Candidate): Finding["c
   return undefined;
 }
 
-function toFinding(j: Classification, severity: Finding["severity"], { source, axe }: SourceFile, rule?: AnyRule): Finding {
+/** What a model answered, per question, in the form a report shows it. */
+export function measurementsOf(answers: Classification["answers"]): Finding["measurements"] {
+  return Object.fromEntries(Object.entries(answers).map(([name, answer]) => [name, measurementOf(answer)]));
+}
+
+/**
+ * A finding's `id`, and the same for a classification that became none. A baseline in the linted directory
+ * records a finding under this value.
+ */
+export const idOf = (j: Pick<Classification, "ruleId" | "file" | "candidate">, root: string | undefined): string => fingerprintOf(j, resolve(root ?? "."));
+
+function toFinding(j: Classification, severity: Finding["severity"], { source, axe }: SourceFile, root: string | undefined, rule?: AnyRule): Finding {
   const compared = comparedOf(rule, j.candidate);
   const { span } = j.candidate.loc;
   const quoted = span && source.slice(span.start, span.end).replace(/ data-jev-(axe|not-visible)="[^"]*"/g, "").replace(/\s+/g, " ");
   const onElement = axe && (j.candidate.loc.axe ?? []).map((index) => axe[index]!);
   return {
+    id: idOf(j, root),
     ruleId: j.ruleId,
     file: j.file,
     loc: j.candidate.loc,
@@ -125,7 +137,7 @@ function toFinding(j: Classification, severity: Finding["severity"], { source, a
     ...(quoted && { snippet: quoted.length > SNIPPET_LIMIT ? `${quoted.slice(0, SNIPPET_LIMIT)}…` : quoted }),
     ...(compared && { compared }),
     checked: j.candidate.data,
-    measurements: Object.fromEntries(Object.entries(j.answers).map(([name, answer]) => [name, measurementOf(answer)])),
+    measurements: measurementsOf(j.answers),
     facts: { ...j.candidate.meta, ...(j.candidate.loc.widget && { "third-party widget": j.candidate.loc.widget }) },
     ...(onElement && {
       axe: onElement.map(({ rule, outcome, help }) => ({ rule, outcome, help, checksSameThing: (FORM_CHECKS[j.ruleId] ?? []).includes(rule) })),
@@ -137,6 +149,9 @@ function toFinding(j: Classification, severity: Finding["severity"], { source, a
  * A page that repeats its visible text in two hundred aria-labels has one habit, not two hundred defects.
  * Classifications stay per element; only the report merges them, at the first place the pattern occurs.
  */
+/** What a finding says when it stands for a pattern found in several places of one file. */
+export const patternMessage = (places: number, pattern: string) => `${places} elements in this file: ${pattern}`;
+
 export function mergePatterns(findings: Finding[]): Finding[] {
   const groups = Map.groupBy(findings, (f) => (f.pattern === undefined ? Symbol() : `${f.file}\0${f.ruleId}\0${f.severity}\0${f.pattern}`));
   return [...groups.values()].map((group) => {
@@ -145,7 +160,7 @@ export function mergePatterns(findings: Finding[]): Finding[] {
     return {
       ...first!,
       p: Math.max(...group.map((f) => f.p)),
-      message: `${group.length} elements in this file: ${first!.pattern}`,
+      message: patternMessage(group.length, first!.pattern!),
       occurrences: group.map(({ loc, snippet, checked }) => ({ loc, ...(snippet !== undefined && { snippet }), checked })),
     };
   });
@@ -287,7 +302,7 @@ export async function run(files: SourceFile[], options: RunOptions): Promise<Run
   });
   const fresh = baseline ? reported.filter((j) => !baseline.known.has(fingerprintOf(j, baseline.root))) : reported;
   stats.baselined = reported.length - fresh.length;
-  const findings: Finding[] = mergePatterns(fresh.map((j) => toFinding(j, j.severity!, sources.get(j.file)!, rules.find((rule) => rule.id === j.ruleId))))
+  const findings: Finding[] = mergePatterns(fresh.map((j) => toFinding(j, j.severity!, sources.get(j.file)!, root, rules.find((rule) => rule.id === j.ruleId))))
     .sort((a, b) => a.file.localeCompare(b.file) || a.loc.line - b.loc.line || a.loc.col - b.loc.col);
 
   return { classifications, reported, findings, stats };

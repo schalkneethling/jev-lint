@@ -1,3 +1,4 @@
+import { reportersOf } from "../engine/combine.ts";
 import type { Finding, Severity } from "../engine/types.ts";
 
 // GitHub Actions workflow commands: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
@@ -15,7 +16,7 @@ const escapeProperty = (value: string) => escapeData(value).replace(/:/g, "%3A")
 export function github(findings: Finding[]): string {
   return findings
     .map((f) => {
-      const text = [f.message, f.hint, f.confirmed && `Confirmed by a second reader: ${f.confirmed.reason}`].filter(Boolean).join(" ");
+      const text = [f.message, f.hint, f.models && `Reported by ${reportersOf(f).join(" and ")}.`, f.confirmed && `Confirmed by a second reader: ${f.confirmed.reason}`].filter(Boolean).join(" ");
       return `::${COMMAND[f.severity]} file=${escapeProperty(f.file)},line=${f.loc.line},col=${f.loc.col},title=${escapeProperty(`jev-lint ${f.ruleId}`)}::${escapeData(`${text} (p=${f.p.toFixed(2)})`)}`;
     })
     .join("\n");

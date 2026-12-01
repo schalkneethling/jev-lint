@@ -154,11 +154,31 @@ export interface Confirmation {
   reason: string;
 }
 
+/** What one decision model made of a finding's candidate, when a run asked more than one (`combine.ts`). */
+export interface ModelScore {
+  /** The name `--provider` takes. */
+  provider: string;
+  /** The exact model version. */
+  model: string;
+  /** This model's violation probability for the candidate. */
+  p: number;
+  /** Null when this model scored the candidate below the rule's review threshold, and so did not report it. */
+  severity: Severity | null;
+  measurements: Finding["measurements"];
+}
+
 /**
  * A flag alone moves nobody. A finding carries what was checked and why it was reported, so a person
  * or a coding agent can act on it without re-deriving the classification. Fixing it is out of scope.
  */
 export interface Finding extends Assessment {
+  /**
+   * Names the finding from one run to the next: its rule, its file, and the words that were classified,
+   * as a baseline records them (`fingerprintOf`), with the file relative to the linted directory. It
+   * survives the code moving and changes when the words do. Two candidates with the same words in one
+   * file share it.
+   */
+  id: string;
   ruleId: string;
   file: string;
   loc: Loc;
@@ -179,6 +199,12 @@ export interface Finding extends Assessment {
   compared?: { label: string; code: string };
   /** Set by `--verify` on a finding the second reader kept. */
   confirmed?: Confirmation;
+  /**
+   * Set when a run asked more than one decision model: each model that classified this candidate, in the
+   * order the run named them. The finding's own `p`, `severity`, `message` and `measurements` are those of
+   * the first model here that reported it.
+   */
+  models?: ModelScore[];
 }
 
 export interface RunStats {

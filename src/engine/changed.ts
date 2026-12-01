@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /** Inclusive, 1-based line ranges of a file that a diff added or rewrote. */
@@ -57,7 +56,9 @@ function unquoted(path: string): string {
 }
 
 // core.quotePath=false: non-ASCII file names are printed as they are, not as octal escapes.
-const git = (cwd: string, args: string[]) => execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+// Standard error is kept out of the terminal: when git fails, the caller reports what it said, once.
+const git = (cwd: string, args: string[]) =>
+  execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 
 /**
  * Lines changed in the working tree under `cwd` since `base`, keyed by absolute path. `cwd` is the directory being
@@ -72,8 +73,11 @@ export function changedSince(base: string, cwd: string): Map<string, LineRanges>
   // pinned because a user's `diff.mnemonicPrefix` or `diff.noprefix` would otherwise change what `+++` shows.
   for (const [path, ranges] of parseDiff(git(cwd, ["diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--relative", from, "--"]))) changed.set(resolve(cwd, path), ranges);
   // -z: names are separated by NUL and never quoted, so a name with a newline or a quote in it survives.
+  // An untracked file is changed from its first line to its last, whatever that is. It is not opened to
+  // count them: git lists a symlink to a directory here, and an untracked cache or build output can hold
+  // thousands of files that are never linted.
   for (const path of git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean)) {
-    changed.set(resolve(cwd, path), [[1, readFileSync(resolve(cwd, path), "utf8").split("\n").length]]);
+    changed.set(resolve(cwd, path), [[1, Infinity]]);
   }
   return changed;
 }

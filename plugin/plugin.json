@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "jev-lint",
+  "description": "Checks that the words in changed code (names, comments, doc blocks, test titles) still say what the code does, and has the agent settle each finding by reading the file.",
+  "author": {
+    "name": "Schalk Neethling"
+  },
+  "homepage": "https://github.com/schalkneethling/jev-lint",
+  "repository": "https://github.com/schalkneethling/jev-lint",
+  "license": "MIT",
+  "keywords": ["lint", "code-review", "semantic", "comments", "tests"]
+}

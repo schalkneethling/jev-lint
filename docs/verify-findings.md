@@ -37,7 +37,9 @@ Jev's findings ──► batches of up to 20 ──► reader ──► true and
 ## By hand: your own coding agent
 
 Write a JSON report and hand it to the agent with the reader's instructions,
-[src/engine/verify-instructions.md](../src/engine/verify-instructions.md), which are the same ones `--verify` sends:
+[src/engine/verify-instructions.md](../src/engine/verify-instructions.md), which are the same ones `--verify` sends
+and which `jev-lint --instructions` prints. The plugin in [plugin/](../plugin) is this, packaged for an agent
+to do on its own changes:
 
 ```bash
 pnpm exec varlock run -- node src/cli.ts path/to/project --experimental --format json --output jev-findings.json
@@ -47,8 +49,9 @@ pnpm exec varlock run -- node src/cli.ts path/to/project --experimental --format
 would otherwise end up inside the JSON.
 
 The report is `{ "elements": [...], "stats": {...} }`. Each element has `file`, `line`, `column`, `snippet`
-and a list of `findings`, each with `rule`, `severity`, `probability`, `message` and `checked` (the exact
-words Jev was shown). Tell the agent not to lean on `probability` or `severity`: they say how sure Jev was of
+and a list of `findings`, each with `id`, `rule`, `severity`, `probability`, `message` and `checked` (the exact
+words Jev was shown). The `id` names a finding from one run to the next: it survives the code moving and
+changes when the words do. Tell the agent not to lean on `probability` or `severity`: they say how sure Jev was of
 words it read out of context, and in three independent rounds they did not separate right reports from wrong ones.
 
 ## What to expect

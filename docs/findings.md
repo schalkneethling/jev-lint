@@ -1622,8 +1622,67 @@ every item in that batch was something Snap had reported, where a panel round mi
 candidates. And each row is one run on corpora the second reader's instructions were fitted to (§33).
 Not tried: the two models' reports together, handed to one second reader.
 
+## 35. Two decision models at once
+
+`--provider jev,snap` asks both models every question and joins their findings (`src/engine/combine.ts`).
+Each model is one run, and a finding says which models reported it and what each scored it. Both corpora of
+§34 replay from the answer cache, so this section asked no model: 969 files and 45,516 cached answers took
+about 14 seconds.
+
+| Reported by | Reports | With a panel label | Right by the panel |
+| --- | --- | --- | --- |
+| Jev and Snap | 60 | 56 | 32 (57%) |
+| Jev only | 117 | 101 | 24 (24%) |
+| Snap only | 31 | 2 | 1 |
+| Code, with no model asked | 3 | 3 | 1 |
+| All | 211 | 162 | 58 (36%) |
+
+**What both models report is right more than twice as often as what only Jev reports.** It is the first
+signal here that separates right reports from wrong ones before a reader opens the file: Jev's own
+probability did not (§32). It orders a list and settles nothing, because 24 of the 56 labelled reports that
+both models made were still wrong.
+
+The Haiku reader's verdicts for every one of the 211 findings were in the verdict cache from §33 and §34,
+so the second stage replayed without a model too:
+
+| Reported by | Reports | Kept by the reader | Kept, with a panel label | Right |
+| --- | --- | --- | --- | --- |
+| Jev and Snap | 60 | 37 (62%) | 34 | 30 (88%) |
+| Jev only | 117 | 27 (23%) | 27 | 20 (74%) |
+| Snap only | 31 | 8 (26%) | 0 | not labelled |
+| Code, with no model asked | 3 | 1 | 1 | 1 |
+| All | 211 | 73 | 62 | 51 (82%) |
+
+The reader keeps what both models reported more than twice as often as the rest, and is right more often
+when it does.
+
+Cautions. The labels are the panel's for rounds 5 and 6, matched to a finding by its rule, its repository
+and the words classified, which finds 160 of Jev's 180 reports where §34 counts 163 labelled. The 33
+labels §34 made for the Snap-only reports were not kept in the corpora's `rounds` directories, so the
+Snap-only row cannot be scored again; §34 counted 12 of them right. The thresholds are Jev's, both corpora
+are seen, and the reader's instructions were fitted to them (§33).
+
+A finding that code decides (`test-assertions-can-fail`, `boolean-name-holds-boolean`) is in every model's
+run without any model being asked, so it is counted apart and never as agreement. There are three here,
+all from `boolean-name-holds-boolean`. A first count of this section, made before they were set apart, put
+them with what both models reported: 63 reports, 33 of 59 right. That count is in the message of the
+commit that added this section.
+
+**Three faults found by running the plugin's hook against a scratch project**, all in `--changed`:
+every untracked file was read in full to count its lines, which fails on an untracked symlink to a
+directory and reads an unignored cache file by file; a checkout with no commit ended in a stack trace
+and exit status 1, the status that means "an error-level finding"; and a run that only read the cache
+still created `.jev-lint-cache/` in the project. An untracked file is now changed "from line 1 on" without
+being opened, an unreadable git state is one line and status 2, and the cache directory is made by the
+first write.
+
 ## Open questions
 
+- The plugin (`plugin/`) on a real project: how often the agent's outcome for a finding (fixed, suppressed,
+  rejected, left) matches what an independent reader says, since an agent may defend code it just wrote.
+  The outcome log (`--record-outcomes`, `--outcomes`; `src/engine/outcomes.ts`) keeps the agent's side of
+  that per finding, with each model's probability. Nothing has been recorded in it yet.
+- Thresholds set for two models together, and the Snap-only reports labelled again and kept.
 - `--verify` on a corpus fetched after it was written, and against human labels rather than the panel's.
 
 - A labelled set from real sites, written by someone other than the prompt author, to get honest precision.
