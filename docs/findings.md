@@ -131,7 +131,7 @@ the ARIA section of the [rule catalog](rule-catalog.md).
 - About 450 to 550 input tokens per question; output is free. A typical page costs about $0.001, and a
   link-heavy page under $0.01.
 - An unchanged file costs nothing on the next run because of the answer cache. In CI, persist
-  `.jev-lint-cache/` between runs and only changed candidates are sent.
+  `.semantic-lint-cache/` between runs and only changed candidates are sent.
 - The schalkneethling.com home page (46 requests, 8 concurrent) took 8.8 s cold and 2.2 s cached. About 2 s
   of both is Varlock resolving the key from 1Password. The 1,200 requests/minute limit is the ceiling for a
   cold run over a large site.
@@ -206,7 +206,7 @@ Fixtures, `pnpm eval --isolation candidate`:
 | `function-name-matches-body` | 6/6 | 0/7 | 0.92 | 0.06 |
 | `test-title-matches-body` | 5/5 | 0/5 | 0.97 | 0.05 |
 
-Then jev-lint linted its own source: 33 files, 202 questions, $0.0024. The first run reported **47 elements**.
+Then semantic-lint linted its own source: 33 files, 202 questions, $0.0024. The first run reported **47 elements**.
 The fixtures had been perfect. After three fixes it reported **7**, with the fixtures still perfect. None of
 the three fixes was a model problem.
 
@@ -244,7 +244,7 @@ between levels for genuinely in-between items (1.24 for "An error occurred… tr
 an ordered classifier, which is what page profiles and budgets need. It should not be read as a continuous
 measurement, as TypeSafe's jaggedness page also says.
 
-**Rendered pages.** A URL is now a lint target. Playwright loads it and jev-lint reads the DOM as users and
+**Rendered pages.** A URL is now a lint target. Playwright loads it and semantic-lint reads the DOM as users and
 axe get it, after scripts have run.
 
 **The axe join is exact.** `--axe full-report.json` reads a report from
@@ -503,7 +503,7 @@ that says the prompts are sound and nothing about accuracy in the wild.
 
 Asked to lint a real React component
 (an open-source site's `guide.tsx`, 238 lines),
-jev-lint fared badly, and the problem was coverage rather than noise. The file is almost all JSX and the
+semantic-lint fared badly, and the problem was coverage rather than noise. The file is almost all JSX and the
 extractor saw four functions. Two labelled buttons, a dialog, and the headings were invisible, because the
 HTML rules only read HTML. Its one report was a false positive: `Snippet`, a component, "has a side effect
 its name does not suggest".
@@ -1672,9 +1672,33 @@ commit that added this section.
 every untracked file was read in full to count its lines, which fails on an untracked symlink to a
 directory and reads an unignored cache file by file; a checkout with no commit ended in a stack trace
 and exit status 1, the status that means "an error-level finding"; and a run that only read the cache
-still created `.jev-lint-cache/` in the project. An untracked file is now changed "from line 1 on" without
+still created `.semantic-lint-cache/` in the project. An untracked file is now changed "from line 1 on" without
 being opened, an unreadable git state is one line and status 2, and the cache directory is made by the
 first write.
+
+## 36. A new name, and a package that can be installed
+
+The tool is `semantic-lint` from here on, to be published as `@schalkneethling/semantic-lint`: Jev is one
+of the models it asks, and no longer the only one. Everything a user types changed with it: the command,
+the suppression directive (`semantic-lint-disable-next-line`), the config file
+(`semantic-lint.config.ts`), the cache directory (`.semantic-lint-cache/`) and the outcome log. The
+sections above use the new name throughout, also where they describe work done under the old one.
+
+**Node will not run TypeScript from inside `node_modules`, whatever the syntax.** The source already
+used only syntax that can be erased (`erasableSyntaxOnly`), and that is not enough: a one-line file with
+one type annotation runs from a normal directory and fails with
+`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` once it is under `node_modules`. So the package ships
+JavaScript, written by `tsc` with `--rewriteRelativeImportExtensions` (`scripts/build.ts`). Because the
+syntax is erasable, what is shipped is the source with its types removed.
+
+What the rename did to the caches:
+
+- **Answers are unaffected.** An answer is keyed by the model, the state and the question, and no rule's
+  question names the tool.
+- **Every cached verdict of the second reader is orphaned.** A verdict's key includes the reader's
+  instructions, and their first sentence names the tool. §33 to §35 can no longer be replayed without
+  asking the reader again, which cost $0.05 to $0.13 with Haiku for both corpora. The old verdicts are
+  still on disk, and putting the old sentence back would match them again.
 
 ## Open questions
 
@@ -1686,7 +1710,7 @@ first write.
 - `--verify` on a corpus fetched after it was written, and against human labels rather than the panel's.
 
 - A labelled set from real sites, written by someone other than the prompt author, to get honest precision.
-- Inline suppression (`jev-lint-disable-next-line`), `--changed` / `--since`, and a baseline file
+- Inline suppression (`semantic-lint-disable-next-line`), `--changed` / `--since`, and a baseline file
   (`--write-baseline`, `--baseline`) are built. None has met a real project yet.
 - User-defined rules are built as one yes/no classification over what the parser already extracts
   (`custom` in the config). Not yet: a Choice, more than one question, or a custom extraction.

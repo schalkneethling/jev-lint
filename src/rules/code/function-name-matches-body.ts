@@ -173,7 +173,7 @@ export default defineCodeRule({
         p: Math.min(assessment.p, warn - 0.01),
         message: assessment.message,
         pattern: `"${prefix}…" functions with a side effect their name does not suggest.`,
-        hint: `${reported} of the ${siblings.length} "${prefix}…" functions in this run have such a side effect, which reads as a house style. If it is intended, state it under \`conventions\` in jev-lint.config.ts.`,
+        hint: `${reported} of the ${siblings.length} "${prefix}…" functions in this run have such a side effect, which reads as a house style. If it is intended, state it under \`conventions\` in semantic-lint.config.ts.`,
       };
     });
   },

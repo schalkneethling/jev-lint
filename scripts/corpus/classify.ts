@@ -64,7 +64,7 @@ const { classifications, findings, stats } = await run(files, {
   ask: values["cache-only"] ? async () => Promise.reject(new Error("cache-only")) : paced(createAsk()),
   cacheOnly: values["cache-only"],
   isolation: "candidate",
-  cache: new AnswerCache(".jev-lint-cache"),
+  cache: new AnswerCache(".semantic-lint-cache"),
   concurrency: 16,
 });
 

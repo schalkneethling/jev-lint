@@ -62,7 +62,7 @@ const git = (cwd: string, args: string[]) =>
 
 /**
  * Lines changed in the working tree under `cwd` since `base`, keyed by absolute path. `cwd` is the directory being
- * linted, which need not be the one jev-lint runs from, so the diff is of the project and not of the tool. With a branch or tag as `base`
+ * linted, which need not be the one semantic-lint runs from, so the diff is of the project and not of the tool. With a branch or tag as `base`
  * the comparison starts where the current branch left it (the merge base), which is what a pull request shows.
  * Untracked files count as changed in full: they are exactly the code a review has not seen.
  */

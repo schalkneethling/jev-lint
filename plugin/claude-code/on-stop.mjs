@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Claude Code's Stop hook for the jev-lint plugin: when Claude finishes a turn, lint the lines it left
+// Claude Code's Stop hook for the semantic-lint plugin: when Claude finishes a turn, lint the lines it left
 // changed and hand it any finding it has not been shown in this session, so that it settles them before
 // the turn ends. Claude Code only; the portable part of the plugin is the skill in `skills/`.
 //
-// A project opts in by having a jev-lint config file (an empty one will do). Without one the hook says
+// A project opts in by having a semantic-lint config file (an empty one will do). Without one the hook says
 // nothing, asks no model and writes nothing into the project: enabling the plugin must not add findings,
 // spend API calls, or leave a cache directory, in every project Claude Code is opened in.
 //
-// The hook never gets in the way: when jev-lint is not installed, the directory is not a git checkout, a
+// The hook never gets in the way: when semantic-lint is not installed, the directory is not a git checkout, a
 // key cannot be resolved, or anything else goes wrong, it exits 0 and Claude stops as it would have.
 //
 // Input and output are those of https://code.claude.com/docs/en/hooks: the Stop input arrives as JSON on
@@ -46,7 +46,7 @@ try {
 if (input.stop_hook_active) allowStop();
 
 const sessionId = String(input.session_id ?? "session").replace(/[^\w-]/g, "_");
-const dataDir = process.env.CLAUDE_PLUGIN_DATA ?? join(tmpdir(), "jev-lint-plugin");
+const dataDir = process.env.CLAUDE_PLUGIN_DATA ?? join(tmpdir(), "semantic-lint-plugin");
 const reportFile = join(dataDir, `report-${sessionId}.json`);
 const seenFile = join(dataDir, `seen-${sessionId}.json`);
 mkdirSync(dataDir, { recursive: true });
@@ -82,12 +82,12 @@ async function stopTree(child) {
 }
 
 /**
- * Runs jev-lint over the uncommitted changes and returns its JSON report, undefined when it could not
+ * Runs semantic-lint over the uncommitted changes and returns its JSON report, undefined when it could not
  * run or ran out of time, or `STUCK` when it ran out of time and is still running.
  */
 function lint(extraArgs, timeout) {
   return new Promise((settle) => {
-    const child = spawn("jev-lint", [".", "--changed", "--format", "json", "--debug", "--output", reportFile, ...extraArgs], {
+    const child = spawn("semantic-lint", [".", "--changed", "--format", "json", "--debug", "--output", reportFile, ...extraArgs], {
       cwd: input.cwd,
       stdio: "ignore",
       // The leader of a process group of its own, so that `stopTree` can address all of it.
@@ -156,10 +156,10 @@ const scores = (finding) =>
 const listed = fresh.slice(0, LISTED).map((finding, i) => `${i + 1}. [${finding.id.slice(0, 8)}] ${finding.file}:${finding.line} ${finding.rule}: ${finding.message} (${scores(finding)})`);
 
 const context = [
-  `jev-lint classified the source lines with uncommitted changes and reports ${fresh.length} finding${fresh.length === 1 ? "" : "s"} it has not shown in this session.`,
+  `semantic-lint classified the source lines with uncommitted changes and reports ${fresh.length} finding${fresh.length === 1 ? "" : "s"} it has not shown in this session.`,
   "Each finding says that words in the code (a name, a comment, a doc block, a test title) claim something the code does not do.",
   "The models behind a finding read only those words and never the rest of the file, so a finding is a place to look and not a verdict.",
-  "The jev-lint-changes skill of this plugin describes how to settle each finding by reading the file, what to report afterwards, and how to record each outcome.",
+  "The semantic-lint-changes skill of this plugin describes how to settle each finding by reading the file, what to report afterwards, and how to record each outcome.",
   `The full report, with the words that were checked and the run's debug details, is at ${reportFile}.`,
   "",
   ...listed,

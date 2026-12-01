@@ -4,7 +4,7 @@ import { extname } from "node:path";
 import { Language, Parser, Query, type Node } from "web-tree-sitter";
 import type { Loc } from "../engine/types.ts";
 
-/** A language is a grammar and a query file. Nothing else in jev-lint knows about its syntax. */
+/** A language is a grammar and a query file. Nothing else in semantic-lint knows about its syntax. */
 const LANGUAGES: Record<string, { wasm: string; query: string }> = {
   javascript: { wasm: "tree-sitter-javascript/tree-sitter-javascript.wasm", query: "javascript.scm" },
   typescript: { wasm: "tree-sitter-typescript/tree-sitter-typescript.wasm", query: "javascript.scm" },
@@ -149,7 +149,7 @@ export interface CodeDoc {
   functions: CodeFunction[];
   tests: CodeTest[];
   comments: CodeComment[];
-  /** Every comment in the file, as written, with the line it starts on. Directives to jev-lint are read from these. */
+  /** Every comment in the file, as written, with the line it starts on. Directives to semantic-lint are read from these. */
   rawComments: { text: string; line: number; lastLine: number }[];
   guards: CodeGuard[];
   booleanNames: CodeBooleanName[];
@@ -176,10 +176,10 @@ function locOf(node: Node, quoteUntil = node.endIndex, lastLine = node.endPositi
   };
 }
 
-// A comment addressed to jev-lint is an instruction to the tool. It is never classified as a comment, and never
+// A comment addressed to semantic-lint is an instruction to the tool. It is never classified as a comment, and never
 // sent as the comment above a function or a `try`. Inside a function or test body it stays, as part of the code.
 // Only a comment that opens with the directive: one that merely mentions it, as documentation does, is prose.
-const isOwnDirective = (comment: Node) => /^(?:\/\/+|\/\*+)\s*jev-lint-disable/.test(comment.text);
+const isOwnDirective = (comment: Node) => /^(?:\/\/+|\/\*+)\s*semantic-lint-disable/.test(comment.text);
 
 const stripDelimiters = (comment: string) =>
   comment
@@ -630,7 +630,7 @@ export async function parseCode(file: string, source: string): Promise<CodeDoc> 
   // Printable ASCII only: a sentence in a script without spaces would parse as one long identifier.
   const parsesAsCode = (text: string) => /^[\x20-\x7E]+$/.test(text) && !parser.parse(text)!.rootNode.hasError;
   doc.rawComments = comments.map((comment) => ({ text: comment.text, line: comment.startPosition.row + 1, lastLine: comment.endPosition.row + 1 }));
-  // A directive to jev-lint is not part of the comment under it: joined into one run, it would hide that
+  // A directive to semantic-lint is not part of the comment under it: joined into one run, it would hide that
   // comment from every comment rule, whichever rule the directive named.
   doc.comments = pairComments(comments.filter((comment) => !isOwnDirective(comment))).map((comment) => ({ ...comment, isCode: parsesAsCode(comment.text) }));
   return doc;

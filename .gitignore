@@ -1,7 +1,9 @@
 # No trailing slash: a link named node_modules, as a second worktree has, is ignored as well as the directory.
 node_modules
 .env.local
-.jev-lint-cache/
+.semantic-lint-cache/
+# Built by scripts/build.ts when the package is packed.
+dist/
 # Every corpus keeps only its manifest in the repo. Snapshots, the axe report, classifications, and label
 # files quote other people's pages (the axe report alone is ~50 MB) and are rebuilt from the seed.
 corpus*/snapshots/

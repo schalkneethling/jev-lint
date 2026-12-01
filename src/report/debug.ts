@@ -11,7 +11,7 @@ const NEAR_MISSES_SHOWN = 25;
  * from, and for comparing one run with another, so every number says what it counts.
  */
 export interface DebugReport {
-  /** The run as jev-lint understood it, after defaults and the config file were applied. */
+  /** The run as semantic-lint understood it, after defaults and the config file were applied. */
   run: {
     targets: string[];
     /** The config file that was read, or null when the project has none. */

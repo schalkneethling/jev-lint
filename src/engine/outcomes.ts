@@ -84,15 +84,15 @@ function isReportFinding(value: unknown): value is ReportFinding {
  */
 function readReport(report: unknown): { findings: Listed[]; firstModel: string | undefined } | string {
   const elements = isObject(report) ? report.elements : undefined;
-  if (!Array.isArray(elements)) return "The report is not a jev-lint JSON report: it has no `elements`. Write one with --format json.";
+  if (!Array.isArray(elements)) return "The report is not a semantic-lint JSON report: it has no `elements`. Write one with --format json.";
   // A report written before reports named their models has no `models`.
   const models = (report as Record<string, unknown>).models;
   if (models !== undefined && !(Array.isArray(models) && models.every((model) => isObject(model) && typeof model.id === "string"))) {
-    return "The report is not a jev-lint JSON report: its `models` is not a list of the models asked, each with an `id`.";
+    return "The report is not a semantic-lint JSON report: its `models` is not a list of the models asked, each with an `id`.";
   }
   const listed: Listed[] = [];
   for (const [index, element] of elements.entries()) {
-    const wrong = `The report is not a jev-lint JSON report: element ${index + 1}`;
+    const wrong = `The report is not a semantic-lint JSON report: element ${index + 1}`;
     if (!isObject(element) || typeof element.file !== "string" || typeof element.line !== "number" || !Array.isArray(element.findings)) {
       return `${wrong} lacks a \`file\`, a \`line\` or a list of \`findings\`.`;
     }

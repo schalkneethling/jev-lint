@@ -65,7 +65,7 @@ test("answers are cached per model, so one provider's answer is never read as an
     questions: (ref) => ({ odd: noul(`Is ${ref("name")} odd?`) }),
     assess: ({ odd }) => ({ p: odd.noul, message: "odd" }),
   });
-  const cache = new AnswerCache(mkdtempSync(join(tmpdir(), "jev-lint-providers-")));
+  const cache = new AnswerCache(mkdtempSync(join(tmpdir(), "semantic-lint-providers-")));
   const files = [{ path: "a.ts", source: "export function a() { return 1; }\n" }];
   let calls = 0;
   const ask = async () => (calls++, { answers: { q0: { type: "noul", noul: 0.9 } }, usage: { input_tokens: 1 } }) as never;
@@ -85,7 +85,7 @@ test("each provider names a distinct model, and only Jev's is the one the thresh
 });
 
 test("a cache that is only read makes no directory; the first write makes it", () => {
-  const dir = join(mkdtempSync(join(tmpdir(), "jev-lint-cache-")), "answers");
+  const dir = join(mkdtempSync(join(tmpdir(), "semantic-lint-cache-")), "answers");
   const cache = new AnswerCache(dir);
   assert.equal(cache.get("absent"), undefined);
   assert.equal(existsSync(dir), false);

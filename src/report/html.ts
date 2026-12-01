@@ -183,7 +183,7 @@ export function html(findings: Finding[], stats: RunStats, { targets, classified
 
   const body = `<div class="wrap">
 <header>
-  <p class="eyebrow">jev-lint meaning report</p>
+  <p class="eyebrow">semantic-lint meaning report</p>
   <h1>${esc(subject)}</h1>
   <p class="lede">Each finding is a classification about what the words mean, not whether the markup or code is valid. It lists what Jev measured, what code established${withAxe ? ", and what axe concluded about the same element" : ""}, so you can act on it without repeating the classification.</p>
 </header>

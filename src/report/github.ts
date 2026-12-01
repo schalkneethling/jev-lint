@@ -11,13 +11,13 @@ const escapeProperty = (value: string) => escapeData(value).replace(/:/g, "%3A")
 
 /**
  * One annotation per finding, printed where a GitHub Actions job can see it, so findings appear on the
- * changed lines of a pull request. Meant for `jev-lint --since origin/main --format github`.
+ * changed lines of a pull request. Meant for `semantic-lint --since origin/main --format github`.
  */
 export function github(findings: Finding[]): string {
   return findings
     .map((f) => {
       const text = [f.message, f.hint, f.models && `Reported by ${reportersOf(f).join(" and ")}.`, f.confirmed && `Confirmed by a second reader: ${f.confirmed.reason}`].filter(Boolean).join(" ");
-      return `::${COMMAND[f.severity]} file=${escapeProperty(f.file)},line=${f.loc.line},col=${f.loc.col},title=${escapeProperty(`jev-lint ${f.ruleId}`)}::${escapeData(`${text} (p=${f.p.toFixed(2)})`)}`;
+      return `::${COMMAND[f.severity]} file=${escapeProperty(f.file)},line=${f.loc.line},col=${f.loc.col},title=${escapeProperty(`semantic-lint ${f.ruleId}`)}::${escapeData(`${text} (p=${f.p.toFixed(2)})`)}`;
     })
     .join("\n");
 }

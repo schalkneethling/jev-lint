@@ -115,7 +115,7 @@ test("a batch ends when its source would pass the budget, and a finding larger t
 });
 
 test("a verdict is reused while the finding and its file are unchanged, and asked again when the file changes", async () => {
-  const cache = new JsonStore<{ keep: boolean; reason: string }>(mkdtempSync(join(tmpdir(), "jev-lint-verdicts-")));
+  const cache = new JsonStore<{ keep: boolean; reason: string }>(mkdtempSync(join(tmpdir(), "semantic-lint-verdicts-")));
   const prompts: string[] = [];
   const read = answering({ true: true, worth_raising: true }, prompts);
   const findings = [finding("src/a.ts", 1)];

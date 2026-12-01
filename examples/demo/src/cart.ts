@@ -68,7 +68,7 @@ export function isEmpty(cart: Cart): boolean {
   return checkAndPrune(cart);
 }
 
-// jev-lint-disable-next-line function-name-matches-body -- pruning stale carts on read is deliberate here
+// semantic-lint-disable-next-line function-name-matches-body -- pruning stale carts on read is deliberate here
 function checkAndPrune(cart: Cart): boolean {
   if (cart.items.length === 0) db.carts.delete(cart.id);
   return cart.items.length === 0;

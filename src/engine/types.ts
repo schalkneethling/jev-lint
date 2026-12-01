@@ -214,7 +214,7 @@ export interface RunStats {
   inputTokens: number;
   /** Candidates left unclassified in cache-only mode because an answer they need was never asked. */
   unanswered: number;
-  /** Findings switched off by a `jev-lint-disable` comment in the source. */
+  /** Findings switched off by a `semantic-lint-disable` comment in the source. */
   suppressed: number;
   /** Candidates not classified because `--changed` was given and none of their lines changed. */
   unchanged: number;

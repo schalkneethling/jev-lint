@@ -12,7 +12,7 @@ const { values } = parseArgs({ options: { isolation: { type: "string", multiple:
 const isolations = (values.isolation ?? ["candidate", "rule", "file"]) as Isolation[];
 
 const ask = createAsk();
-const cache = new AnswerCache(".jev-lint-cache");
+const cache = new AnswerCache(".semantic-lint-cache");
 // Named without the leading `fixtures/`: a rule that skips test files and fixture directories, as
 // `function-name-matches-body` does, would otherwise skip every fixture written for it.
 const read = (dir: string) => globSync(`${dir}/**/*.{html,ts,js}`).sort().map((path) => ({ path: path.replace(/^fixtures\//, ""), source: readFileSync(path, "utf8") }));

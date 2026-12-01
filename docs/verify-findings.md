@@ -1,6 +1,6 @@
-# Instructions for confirming jev-lint findings
+# Instructions for confirming semantic-lint findings
 
-jev-lint narrows a codebase to a short list of places worth a look. Jev sees the candidate's own words (a
+semantic-lint narrows a codebase to a short list of places worth a look. Jev sees the candidate's own words (a
 function, a test, a comment and the code under it) and never the rest of the file, so about three findings
 in ten are something a reviewer wants raised ([findings §32](findings.md)). The rest are settled by a fact
 that sits elsewhere: an enclosing `describe`, a sibling function, a framework's behaviour.
@@ -29,7 +29,7 @@ Jev's findings ──► batches of up to 20 ──► reader ──► true and
   confined to the linted directory, because the project it reads is untrusted input.
 - **Nothing is dropped without a verdict.** When the reader fails or skips a finding, the finding is
   reported as Jev left it and the summary counts it as not verified.
-- **Verdicts are cached** in `.jev-lint-cache/verdicts`, keyed by the finding and its file's source. A verdict
+- **Verdicts are cached** in `.semantic-lint-cache/verdicts`, keyed by the finding and its file's source. A verdict
   that turned on a different file does not notice that file changing; `--no-cache` asks again.
 - `--verify-model haiku`, with or without `--verify` beside it, uses the cheaper reader. Through `--verify` it scored as well as Sonnet (see below).
 - The exit status is 1 only when a finding that is still reported is an error.
@@ -38,7 +38,7 @@ Jev's findings ──► batches of up to 20 ──► reader ──► true and
 
 Write a JSON report and hand it to the agent with the reader's instructions,
 [src/engine/verify-instructions.md](../src/engine/verify-instructions.md), which are the same ones `--verify` sends
-and which `jev-lint --instructions` prints. The plugin in [plugin/](../plugin) is this, packaged for an agent
+and which `semantic-lint --instructions` prints. The plugin in [plugin/](../plugin) is this, packaged for an agent
 to do on its own changes:
 
 ```bash
