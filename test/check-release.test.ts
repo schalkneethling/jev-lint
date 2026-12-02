@@ -32,8 +32,16 @@ test("a stable version on a release marked as a prerelease is reported", () => {
   assert.match(problems[0]!, /is a stable version, but the GitHub release is marked/);
 });
 
-test("a hyphen in build metadata does not make a version a prerelease", () => {
-  assert.deepEqual(releaseProblems({ version: "0.1.0+build-7" }, "v0.1.0+build-7", false), []);
+test("a version with build metadata is refused, and its hyphen does not make it a prerelease", () => {
+  const problems = releaseProblems({ version: "0.1.0+build-7" }, "v0.1.0+build-7", false);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]!, /0\.1\.0\+build-7 would be published as 0\.1\.0/);
+});
+
+test("a version not written the way npm would publish it is reported with that spelling", () => {
+  const problems = releaseProblems({ version: "v0.1.0" }, "vv0.1.0", false);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]!, /write it as 0\.1\.0/);
 });
 
 test("the placeholder version is refused", () => {

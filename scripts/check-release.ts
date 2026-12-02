@@ -19,7 +19,8 @@ export interface Manifest {
 /** Every reason this release must not publish. Empty when it may. */
 export function releaseProblems(manifest: Manifest, tag: string, markedPrerelease: boolean): string[] {
   const { version } = manifest;
-  if (typeof version !== "string" || semver.valid(version) === null) {
+  const parsed = typeof version === "string" ? semver.parse(version) : null;
+  if (typeof version !== "string" || parsed === null) {
     return [`The version in package.json, ${JSON.stringify(version)}, is not a semantic version.`];
   }
 
@@ -29,6 +30,14 @@ export function releaseProblems(manifest: Manifest, tag: string, markedPrereleas
     problems.push(`The version in package.json is ${PLACEHOLDER_VERSION}, which is the placeholder that claimed the package name. Raise the version first.`);
   }
   if (tag !== `v${version}`) problems.push(`The release tag is ${tag}, but package.json holds version ${version}, so the tag must be v${version}.`);
+
+  // npm publishes the version as semver writes it: without build metadata, so 0.1.0+build.7 and
+  // 0.1.0+build.8 would both be 0.1.0, and without a leading v.
+  if (parsed.build.length > 0) {
+    problems.push(`Version ${version} would be published as ${parsed.version}, because npm drops what follows the +. Release ${parsed.version}.`);
+  } else if (parsed.version !== version) {
+    problems.push(`The version in package.json is written ${JSON.stringify(version)}; write it as ${parsed.version}, which is what npm would publish.`);
+  }
 
   const isPrerelease = semver.prerelease(version) !== null;
   if (isPrerelease && !markedPrerelease) {

@@ -41,16 +41,17 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
       # The tag and the release's prerelease setting are typed by hand, and package.json decides
-      # what npm receives, so the three must agree before anything else runs.
+      # what npm receives, so the three must agree before any other check runs. The script reads
+      # versions with the semver package, so it runs after the install.
       - name: Check the release against package.json
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_IS_PRERELEASE: ${{ github.event.release.prerelease }}
         run: node scripts/check-release.ts
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Check types
         run: pnpm run typecheck
@@ -169,6 +170,10 @@ jobs:
           }
           package_name="$(field name)"
           package_version="$(field version)"
+          # npm drops build metadata (the part after +) when it publishes, so the registry knows
+          # 0.1.0+build.7 as 0.1.0. check-release.ts refuses such a version; this is the same fact
+          # held where the registry is asked.
+          registry_version="${package_version%%+*}"
 
           # Run npm from an empty directory, so it reads no .npmrc from the repository.
           publish_dir="${RUNNER_TEMP}/npm-publish-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -178,9 +183,9 @@ jobs:
           # A rerun after a publish that succeeded must not fail, and only an explicit "not found"
           # from the registry means the version is free. Any other failure stops the job.
           view_output="$(mktemp)"
-          if npm view "${package_name}@${package_version}" version --registry https://registry.npmjs.org >"$view_output" 2>&1; then
-            if [ "$(cat "$view_output")" = "$package_version" ]; then
-              echo "${package_name}@${package_version} is already published. Nothing to do."
+          if npm view "${package_name}@${registry_version}" version --registry https://registry.npmjs.org >"$view_output" 2>&1; then
+            if [ "$(cat "$view_output")" = "$registry_version" ]; then
+              echo "${package_name}@${registry_version} is already published. Nothing to do."
               exit 0
             fi
             if [ -s "$view_output" ]; then
@@ -192,13 +197,12 @@ jobs:
             cat "$view_output" >&2
             exit 1
           fi
-          echo "Confirmed ${package_name}@${package_version} is not published."
+          echo "Confirmed ${package_name}@${registry_version} is not published."
 
           # A prerelease goes to the next tag, so latest only ever names a stable version. Build
-          # metadata (after +) may hold a hyphen, so only the part before it decides.
-          version_core="${package_version%%+*}"
+          # metadata may hold a hyphen, so the version without it decides.
           dist_tag=latest
-          if [[ "$version_core" == *-* ]]; then
+          if [[ "$registry_version" == *-* ]]; then
             dist_tag=next
           fi
 
