@@ -18,6 +18,18 @@ test("--help wins over a mistake beside it", () => {
   assert.deepEqual(readArgs(["--nope", "--help"]), { kind: "help" });
 });
 
+test("--help wins where an option's value is missing and --help stands in its place", () => {
+  assert.deepEqual(readArgs(["--rule", "--help"]), { kind: "help" });
+  assert.deepEqual(readArgs(["src", "--output", "-h"]), { kind: "help" });
+});
+
+test("--help given as a value with = is the value, and after -- it is a file", () => {
+  const asValue = readArgs(["src", "--output=--help"]);
+  assert.equal(asValue.kind === "run" && asValue.values.output, "--help");
+  const asFile = readArgs(["--", "--help"]);
+  assert.deepEqual(asFile.kind === "run" && asFile.positionals, ["--help"]);
+});
+
 test("an unknown option is named as it was typed", () => {
   assert.deepEqual(readArgs(["src", "--nope"]), { kind: "mistake", message: "Unknown option: --nope." });
   assert.deepEqual(readArgs(["-x"]), { kind: "mistake", message: "Unknown option: -x." });

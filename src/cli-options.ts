@@ -81,7 +81,11 @@ const isMistakeInArgs = (error: unknown): error is TypeError & { code: string } 
  */
 export function readArgs(args: string[]) {
   const lenient = parseArgs({ args, options: OPTIONS, allowPositionals: true, strict: false, tokens: true });
-  if (lenient.values.help === true) return { kind: "help" } as const;
+  // In `--rule --help` the first reading takes `--help` as the rule's name, because `--rule` needs a value
+  // and that is the next word. The person asked for help, so a help flag in the place of a missing value
+  // counts. A value given with `=`, as in `--output=--help`, was meant as the value.
+  const helpAsValue = lenient.tokens.some((token) => token.kind === "option" && token.inlineValue === false && (token.value === "--help" || token.value === "-h"));
+  if (lenient.values.help === true || helpAsValue) return { kind: "help" } as const;
 
   const unknown = lenient.tokens.flatMap((token) => (token.kind === "option" && !Object.hasOwn(OPTIONS, token.name) ? [token.rawName] : []));
   if (unknown.length > 0) {
