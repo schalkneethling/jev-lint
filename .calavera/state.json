@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "profile": "minimal",
+  "integrations": [
+    "github-repository-controls"
+  ],
+  "files": [
+    ".github/repository-controls.json",
+    ".github/dependabot.yml",
+    "scripts/repository-controls.mjs",
+    "docs/repository-controls.md"
+  ],
+  "managedFiles": [
+    {
+      "path": ".github/repository-controls.json",
+      "hash": "1e5307b"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "hash": "73591e2"
+    },
+    {
+      "path": "scripts/repository-controls.mjs",
+      "hash": "14cf582"
+    },
+    {
+      "path": "docs/repository-controls.md",
+      "hash": "50d7154"
+    }
+  ],
+  "aiArtifacts": [],
+  "aiWiring": [],
+  "gitignoreBlocks": [],
+  "qualityScript": null
+}
