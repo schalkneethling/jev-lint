@@ -146,6 +146,7 @@ pnpm lint page.html --rule link-text-purpose --rule alt-text-quality
 pnpm lint https://example.com          # a rendered page, through Playwright
 pnpm lint --axe full-report.json       # every page in an axe-aggregate-reporter report, joined per element
 pnpm lint src --format html --output report.html
+node src/cli.ts --help                 # every option, in one screen; asks no model, so it runs without Varlock
 pnpm lint src --evidence               # show Jev's measurements and code's facts under each finding
 pnpm lint src --format json            # for coding agents and CI: elements → findings → checked, measurements, facts
 pnpm lint page.html --no-cache
