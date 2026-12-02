@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# Calavera generates the files below from calavera.config.json and records a hash of each, so an
+# edit made here would be reported by its doctor command and would stop the next apply. A finding
+# in one of them belongs in Calavera's template, or in the recipe, which is still reviewed.
+# .calavera/state.json lists the files Calavera owns; keep this list in step with it.
+
+reviews:
+  path_filters:
+    - "!.calavera/**"
+    - "!.github/dependabot.yml"
+    - "!.github/repository-controls.json"
+    - "!docs/repository-controls.md"
+    - "!scripts/repository-controls.mjs"
