@@ -13,7 +13,7 @@
   "managedFiles": [
     {
       "path": ".github/repository-controls.json",
-      "hash": "1e5307b"
+      "hash": "eb6753b"
     },
     {
       "path": ".github/dependabot.yml",
@@ -25,7 +25,7 @@
     },
     {
       "path": "docs/repository-controls.md",
-      "hash": "50d7154"
+      "hash": "a3338dd"
     }
   ],
   "aiArtifacts": [],

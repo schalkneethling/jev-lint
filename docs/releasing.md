@@ -38,15 +38,19 @@ pnpm repo:controls:check
 pnpm repo:controls:apply
 ```
 
-Two things to know before applying:
+Three things to know before applying:
 
 - The ruleset this creates for `main` requires CodeQL results, so a pull request cannot merge until
   CodeQL has scanned it. The first scan starts when the controls turn CodeQL on.
+- The ruleset also requires the `Test` check, which is the job in
+  [`ci.yml`](../.github/workflows/ci.yml), and requires the branch to be up to date with `main`. A pull
+  request that falls behind `main` must be updated, and pass `Test` again, before it can merge.
 - Applying needs the workflow files to be on `main` already. Until then GitHub does not detect the
   `actions` language, and the check reports CodeQL as blocked.
 
-Once CI has run on `main`, require it: add `"Test"` to `requiredChecks` in `calavera.config.json`, run
-`pnpm dlx create-project-calavera@7.0.1 apply`, commit the result, and apply the controls again.
+To require another check, add the exact name it reports on a pull request to `requiredChecks` in
+`calavera.config.json`, run `pnpm dlx create-project-calavera@7.0.1 apply`, commit the result, and
+apply the controls again. A name that no check reports blocks every merge.
 
 ### 2. Create the `publish` environment
 

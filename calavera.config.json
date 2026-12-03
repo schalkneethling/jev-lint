@@ -8,7 +8,7 @@
     "github-repository-controls": {
       "repository": "schalkneethling/semantic-lint",
       "defaultBranch": "main",
-      "requiredChecks": [],
+      "requiredChecks": ["Test"],
       "mergeMethods": ["merge", "squash"],
       "codeqlLanguages": ["actions", "javascript-typescript"]
     }
