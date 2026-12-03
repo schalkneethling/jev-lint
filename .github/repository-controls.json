@@ -38,7 +38,9 @@
       "alertsThreshold": "errors_and_warnings",
       "securityAlertsThreshold": "medium_or_higher"
     },
-    "requiredChecks": [],
+    "requiredChecks": [
+      "Test"
+    ],
     "allowedMergeMethods": [
       "merge",
       "squash"
