@@ -162,12 +162,12 @@ does nothing. If the code needs a fix, release a new version.
 npm view @schalkneethling/semantic-lint dist-tags --json
 ```
 
-Then install the exact version in a scratch project and run it. `--instructions` needs no API key and
-prints the instructions the second reader is given, which proves the installed package starts:
+Then install the exact version in a scratch project and run it. `--help` needs no API key and prints
+every option, which proves the installed package starts:
 
 ```sh
 npm install --save-dev @schalkneethling/semantic-lint@0.1.0
-npx semantic-lint --instructions
+npx semantic-lint --help
 ```
 
 The package's page on npmjs.com shows the provenance record: the commit and the workflow run that built
